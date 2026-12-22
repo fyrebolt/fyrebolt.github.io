@@ -1,0 +1,358 @@
+/* ===== Control Center =====
+   Measured off Apple's press image: 66-point controls, 10 and a half apart, in
+   from the top right corner. `--p` says how far down it has been pulled (see
+   pull.ts); everything that depends on that is worked out here. */
+.control {
+  --c: calc(66 * var(--u));
+  --g: calc(10.5 * var(--u));
+  position: absolute;
+  inset: 0;
+  z-index: 55;
+  visibility: hidden;
+  color: #fff;
+}
+/* The screen dims, and goes out of focus toward the corner it comes from. One
+   blur fading out would leave a ghost of the sharp picture under it, so it is
+   three, each stronger and smaller than the last. */
+.control-veil {
+  position: absolute;
+  inset: 0;
+  background: rgb(12 14 22 / calc(0.5 * min(1, var(--p))));
+  touch-action: none;
+}
+.control-veil i {
+  --blur: blur(calc(var(--b) * var(--u)));
+  --reach: radial-gradient(var(--x) var(--y) at 100% 0, #000 62%, transparent);
+  position: absolute;
+  inset: 0;
+  opacity: min(1, var(--p));
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  mask-image: var(--reach);
+  -webkit-mask-image: var(--reach);
+  pointer-events: none;
+}
+.control-veil i:nth-child(1) {
+  --b: 2;
+  --x: 92%;
+  --y: 128%;
+}
+.control-veil i:nth-child(2) {
+  --b: 6;
+  --x: 74%;
+  --y: 108%;
+}
+.control-veil i:nth-child(3) {
+  --b: 18;
+  --x: 58%;
+  --y: 88%;
+}
+.control-grid {
+  position: absolute;
+  top: calc(var(--status) + 15 * var(--u));
+  right: calc(25 * var(--u));
+  display: grid;
+  grid-template-columns: repeat(4, var(--c));
+  grid-auto-rows: var(--c);
+  gap: var(--g);
+  outline: none;
+  pointer-events: none;
+}
+
+/* ===== A control ===== */
+.cc {
+  position: relative;
+  border: 0;
+  padding: 0;
+  border-radius: 999px;
+  background: rgba(46, 48, 60, 0.5);
+  backdrop-filter: blur(calc(20 * var(--u))) saturate(1.7);
+  -webkit-backdrop-filter: blur(calc(20 * var(--u))) saturate(1.7);
+  box-shadow:
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.2),
+    inset 0 1px 1px rgba(255, 255, 255, 0.12),
+    0 calc(4 * var(--u)) calc(18 * var(--u)) rgba(0, 0, 0, 0.12);
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  outline: none;
+  pointer-events: auto;
+  opacity: clamp(0, calc(var(--p) * 1.7 - var(--i) * 0.16), 1);
+  transform: translateY(calc((var(--p) - 1) * (34 + var(--i) * 30) * var(--u)))
+    scale(calc(0.84 + 0.16 * min(1, var(--p))));
+  transition: scale 0.45s var(--ease-pop), background-color 0.2s ease;
+}
+:is(a, button).cc,
+.cc button {
+  cursor: pointer;
+}
+:is(a, button).cc:hover {
+  background: rgba(84, 87, 102, 0.55);
+}
+:is(a, button).cc:active,
+.cc-round:active {
+  scale: 0.92;
+  transition-duration: 0.1s;
+}
+:is(.cc, .cc-round, .cc-paper button):focus-visible {
+  outline: calc(3 * var(--u)) solid var(--color-focus);
+  outline-offset: calc(2 * var(--u));
+}
+.cc-circle {
+  display: grid;
+  place-items: center;
+}
+.cc-round {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: inherit;
+  outline: none;
+  transition: scale 0.45s var(--ease-pop), background-color 0.2s ease;
+}
+button.cc-round:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+.cc-round[aria-checked='true'],
+.cc-round[aria-checked='true']:hover {
+  background: var(--tint);
+}
+
+/* Four switches in one block. */
+.cc-four {
+  grid-area: span 2 / span 2;
+  padding: calc(13 * var(--u));
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(12 * var(--u));
+  border-radius: calc(37 * var(--u));
+}
+
+/* The wallpaper, laid out like whatever is playing would be. */
+.cc-paper {
+  grid-area: span 2 / span 2;
+  padding: calc(13 * var(--u)) calc(14 * var(--u)) calc(10 * var(--u));
+  display: grid;
+  grid-template: auto 1fr auto / auto 1fr auto;
+  align-items: center;
+  border-radius: calc(37 * var(--u));
+}
+.cc-paper img {
+  grid-area: 1 / 1 / 2 / -1;
+  width: calc(46 * var(--u));
+  height: calc(46 * var(--u));
+  object-fit: cover;
+  border-radius: calc(12 * var(--u));
+}
+.cc-paper img + img {
+  animation: fade-in 0.35s ease both;
+}
+.cc-paper > span {
+  grid-column: 1 / -1;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: calc(12.4 * var(--u));
+  line-height: 1.25;
+}
+.cc-paper strong {
+  display: block;
+  color: #fff;
+  font-size: calc(13.8 * var(--u));
+  font-weight: 600;
+}
+.cc-paper button {
+  width: calc(26 * var(--u));
+  height: calc(26 * var(--u));
+  padding: calc(4 * var(--u));
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #fff;
+  outline: none;
+}
+.cc-paper button:first-of-type {
+  margin-left: calc(-6 * var(--u));
+}
+.cc-paper button:last-of-type {
+  margin-right: calc(-6 * var(--u));
+}
+.cc-paper button:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+.cc-paper button:active {
+  opacity: 0.5;
+}
+.cc-paper i {
+  display: flex;
+  justify-content: center;
+  gap: calc(6 * var(--u));
+}
+.cc-paper b {
+  width: calc(5.5 * var(--u));
+  height: calc(5.5 * var(--u));
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.36);
+}
+.cc-paper b[data-on] {
+  background: #fff;
+}
+
+.cc-pill {
+  grid-column: span 2;
+  padding: 0 calc(14 * var(--u)) 0 calc(12 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(11 * var(--u));
+  font-size: calc(14.5 * var(--u));
+  font-weight: 600;
+}
+.cc-pill .cc-round {
+  flex: none;
+  width: calc(42 * var(--u));
+}
+
+/* ===== Brightness and volume ===== */
+.cc-level {
+  grid-row: span 2;
+  overflow: clip;
+  cursor: ns-resize;
+  touch-action: none;
+  scale: var(--sx, 1) var(--sy, 1);
+  transform-origin: 50% var(--oy, 50%);
+}
+.cc-level[data-held] {
+  transition-duration: 0.06s;
+}
+.cc-fill {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  transform: translateY(calc((1 - var(--at)) * 100%));
+}
+.cc-level svg {
+  position: absolute;
+  left: 50%;
+  bottom: calc(18 * var(--u));
+  width: calc(27 * var(--u));
+  height: calc(27 * var(--u));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* What the control being pointed at is called. */
+.control-note {
+  grid-column: 1 / -1;
+  align-self: start;
+  text-align: center;
+  font-size: max(12px, calc(13.5 * var(--u)));
+  font-weight: 600;
+  text-shadow: 0 0 6px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+.control-note[data-on] {
+  opacity: calc(var(--p) * var(--p));
+}
+
+/* ===== Where it is pulled from ===== */
+.status-panel {
+  position: relative;
+  pointer-events: auto;
+  margin: 0 -0.55em;
+  padding: 0.28em 0.55em;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  outline: none;
+  touch-action: none;
+  transition: background-color 0.15s ease;
+}
+/* The whole corner answers, not just the letters in it. */
+.status-panel::before {
+  content: '';
+  position: absolute;
+  inset: calc(-12 * var(--u)) calc(-30 * var(--u)) calc(-6 * var(--u)) calc(-60 * var(--u));
+}
+.status-panel:hover,
+.status-panel[aria-expanded='true'] {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.status-panel:focus-visible {
+  box-shadow: 0 0 0 3px var(--color-focus);
+}
+/* A tablet or phone draws its own status bar, so there is only the corner, with a
+   mark on it like the one on the iPhone's Lock Screen. */
+.corner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 105;
+  width: 110px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  touch-action: none;
+}
+.corner::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  right: 24px;
+  width: 38px;
+  height: 4px;
+  border-radius: 99px;
+  background: #fff;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.screen[data-view='home'] .corner {
+  height: 26px;
+}
+.screen[data-view='home'] .corner::after {
+  opacity: 0.6;
+}
+.screen[data-panel] .corner {
+  visibility: hidden;
+}
+
+/* ===== On a phone it has the screen to itself ===== */
+.screen[data-compact] .control {
+  --g: 14px;
+  --c: min(
+    calc((min(var(--sw), 420px) - 54px - 3 * var(--g)) / 4),
+    calc((var(--sh) - var(--status) - 62px - 4 * var(--g)) / 5)
+  );
+  --u: calc(var(--c) / 66);
+}
+.screen[data-compact] .control-grid {
+  top: calc(var(--status) + 30px);
+  right: 50%;
+  translate: 50% 0;
+}
+.screen[data-compact] .control-veil i {
+  display: none;
+}
+.screen[data-compact] .control-veil i:last-child {
+  display: block;
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc {
+    opacity: min(1, var(--p));
+    transform: none;
+  }
+}
+[data-motion='reduced'] .cc {
+  opacity: min(1, var(--p));
+  transform: none;
+}

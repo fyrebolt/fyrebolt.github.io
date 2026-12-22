@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { appById } from './apps';
 import { useNow, useOS } from './hooks';
 import { stage } from './stage';
+import { usePull } from './usePull';
 
 interface BatteryManager extends EventTarget {
   level: number;
@@ -58,6 +59,8 @@ export default function StatusBar() {
   const battery = useBattery();
   const online = useOnline();
   const returnTo = useOS((s) => (s.view === 'app' ? s.returnTo : null));
+  const controls = useOS((s) => s.panel === 'control');
+  const pull = usePull('control');
   const from = appById(returnTo);
   const time = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const date = now
@@ -79,11 +82,17 @@ export default function StatusBar() {
           <span className="status-date">{date}</span>
         )}
       </div>
-      <div className="status-side">
+      {/* Pull it down, or click it, for Control Center. */}
+      <button
+        className="status-side status-panel"
+        aria-label="Control Center"
+        aria-expanded={controls}
+        {...pull}
+      >
         <Wifi on={online} />
         {battery && <span className="status-percent">{Math.round(battery.level * 100)}%</span>}
         <Battery level={battery?.level ?? 1} charging={battery?.charging ?? false} />
-      </div>
+      </button>
     </div>
   );
 }
