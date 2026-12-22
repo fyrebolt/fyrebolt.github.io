@@ -4,9 +4,10 @@ A puzzle platformer about cooperating with your own past attempts. The
 player-facing description lives in the [root README](../../README.md#-retake-retake);
 this file is for whoever has to change the code.
 
-Entry point: [`retake/index.html`](../../retake/index.html) → [`main.tsx`](main.tsx),
-registered as the `retake` input in [`vite.config.ts`](../../vite.config.ts) and
-listed on the home screen in [`src/home/apps.ts`](../home/apps.ts).
+Entry point: [`RetakeApp.tsx`](RetakeApp.tsx), which the iPad opens at `/retake/`. Its
+entry is in [`src/os/apps.ts`](../os/apps.ts), and its page,
+[`retake/index.html`](../../retake/index.html), is the `retake` input in
+[`vite.config.ts`](../../vite.config.ts).
 
 ## The one idea
 
@@ -39,7 +40,15 @@ Two consequences run through the whole codebase:
 | [`engine.ts`](engine.ts) | The animation frame, the keyboard, and the phase machine. |
 | [`render.ts`](render.ts) | All drawing, and how a shot is composed. Reads state, mutates nothing. |
 | [`sfx.ts`](sfx.ts) | Which shape each event makes. Oscillators live in `src/utils/synth.ts`. |
-| [`RetakeApp.tsx`](RetakeApp.tsx) / [`retake.css`](retake.css) | Slate, film strip, cards, mute. |
+| [`RetakeApp.tsx`](RetakeApp.tsx) / [`retake.css`](retake.css) | Slate, film strip, cards, mute, and the controls on the screen for playing by touch. The frame round them is [`GameScreen`](../ios/GameScreen.tsx)'s, which all three games share. |
+
+The stage fills the screen, and [`render.ts`](render.ts) decides how much of the level
+that shows: all of its width while a tile would be at least `MIN_TILE` px, and past
+that it stays close and pans along with the performer. The ground runs on to the edges.
+
+Leaving the app stops the engine, and a take in progress is held in a `paused` phase
+until the player is back. The controls on the screen go through `press()`, the same way
+in as the keyboard, so nothing past [`engine.ts`](engine.ts) can tell them apart.
 
 ## Determinism is the load-bearing property
 

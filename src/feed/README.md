@@ -4,9 +4,10 @@ A game about the scroll wheel. The player-facing description lives in the
 [root README](../../README.md#-doomscroll-feed); this file is for whoever has to
 change the code.
 
-Entry point: [`feed/index.html`](../../feed/index.html) → [`main.tsx`](main.tsx),
-registered as the `feed` input in [`vite.config.ts`](../../vite.config.ts) and
-listed on the home screen in [`src/home/apps.ts`](../home/apps.ts).
+Entry point: [`FeedApp.tsx`](FeedApp.tsx), which the iPad opens at `/feed/`. Its entry is
+in [`src/os/apps.ts`](../os/apps.ts), and its page,
+[`feed/index.html`](../../feed/index.html), is the `feed` input in
+[`vite.config.ts`](../../vite.config.ts).
 
 It is deliberately Drift's sibling — same unit-space discipline, same
 catalogue-driven modifiers, same "the picture is derived from the transform"
@@ -53,7 +54,7 @@ take their positions from `layoutCard`, in units.
 | [`render.ts`](render.ts) | All drawing. Reads state, mutates nothing. |
 | [`types.ts`](types.ts) | Shared shapes, plus `ZONE_Y` / `ZONE_H` (the constants the engine and renderer must agree on). |
 | [`sfx.ts`](sfx.ts) | The sound catalogue. Oscillators live in [`../utils/synth.ts`](../utils/synth.ts). |
-| [`FeedApp.tsx`](FeedApp.tsx) / [`feed.css`](feed.css) | Shell, HUD, overlays, mute. |
+| [`FeedApp.tsx`](FeedApp.tsx) / [`feed.css`](feed.css) | HUD, overlays, mute. The frame round them, the title card and the pause card are [`GameScreen`](../ios/GameScreen.tsx)'s, which all three games share. |
 
 ### Why React never sees a frame
 
@@ -61,6 +62,9 @@ Same contract as Drift. The engine hands React only a `onHud(snapshot)`
 throttled to 10 Hz (forced on discrete changes) and `onTick(fraction)`, written
 straight to the attention bar's `transform` through a ref. If you need a new
 per-frame readout, write it to a ref — don't add state.
+
+It is also told when it isn't in front, the same way: `setActive(false)` pauses it and
+stops it drawing.
 
 ## How input becomes an offset
 
@@ -151,8 +155,16 @@ halves of the core loop, and they will notice.
   `st.pin` is set, or the ad re-triggers its own hold every frame and never lets
   go.
 - **Card copy is a headline plus skeleton bars, never sentences.** It scans as a
-  feed, it never needs wrapping or truncating at four window sizes, and it keeps
-  the player's eyes on the one line that decides what the card is.
+  feed, and it keeps the player's eyes on the one line that decides what the card is.
+- **On a phone held upright the words give way, not the boxes.** Everything is
+  measured in screen heights, and there that is a lot of height for very little
+  width. The game is played with the boxes, so their heights stay as they are at every
+  size; `typeScale` shrinks the type to suit the column, which leaves a headline room
+  for a second line. The column also moves left, out from under the rail.
+- **The canvas has to be given its size.** One left alone is 300 × 150 whatever CSS
+  says, and gets stretched. `resize` sets it from `clientWidth` / `clientHeight`,
+  which, unlike `getBoundingClientRect`, don't change while the app's window is
+  growing out of its icon.
 - **Glows are radial gradients, never `shadowBlur`** — same reason as Drift.
 - **The game cannot be verified in Claude's Browser pane.** That surface reports
   `document.hidden: true` and a 0×0 viewport, so `requestAnimationFrame` never
