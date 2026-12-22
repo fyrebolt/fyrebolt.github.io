@@ -110,6 +110,12 @@ body {
   --pane: rgba(255, 255, 255, 0.22);
   --pane-lit: rgba(255, 255, 255, 0.3);
 }
+/* This looks the same as 1. But Chrome doesn't draw what something solid covers, and at
+   some window sizes it forgets that the display's corners are cut: it left the bezel out
+   there, and the light page showed through. While things move, nobody could tell. */
+.screen:not([data-moving]) {
+  opacity: 0.999;
+}
 [data-theme='dark'] .screen {
   --pane: rgba(26, 28, 38, 0.38);
   --pane-lit: rgba(58, 60, 72, 0.42);
