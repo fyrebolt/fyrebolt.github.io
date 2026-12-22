@@ -3,7 +3,9 @@
 // The oscillators and envelopes live in `src/utils/synth.ts`; this file is only
 // the catalogue — which shape each event in the game makes.
 
-import { blip, noise, setMuted } from '../utils/synth';
+import { createVoice } from '../utils/synth';
+
+const { blip, noise, setMuted } = createVoice();
 
 export const sfx = {
   setMuted,

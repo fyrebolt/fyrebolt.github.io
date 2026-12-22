@@ -4,7 +4,9 @@
 // the catalogue — which shape each event on the stage makes. Nothing here is a
 // sample: there are no audio files anywhere in the site.
 
-import { blip, noise, setMuted } from '../utils/synth';
+import { createVoice } from '../utils/synth';
+
+const { blip, noise, setMuted } = createVoice();
 
 export const sfx = {
   setMuted,
