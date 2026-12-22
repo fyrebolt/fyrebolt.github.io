@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import type { PDFPageProxy } from 'pdfjs-dist';
+import Scroll from '../ios/Scroll';
 import { reducedMotion } from '../os/settings';
 import { drawPage } from './pdf';
 
@@ -107,7 +108,7 @@ export default function Reader({
         <div className="nav-title">Résumé</div>
         <div className="nav-side nav-right">{right}</div>
       </header>
-      <div
+      <Scroll
         ref={scroller}
         className="shell-scroll reader-scroll"
         tabIndex={-1}
@@ -116,7 +117,7 @@ export default function Reader({
         }}
       >
         <canvas ref={sheet} className="reader-page" role="img" aria-label="Résumé, page 1" />
-      </div>
+      </Scroll>
     </div>
   );
 }

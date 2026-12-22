@@ -209,12 +209,10 @@ body {
   color: var(--color-text-primary);
 }
 
-/* Out of sight until the pointer is over the thing it scrolls. */
+/* A page's bar is the iPad's, not the browser's: see ios/Scroll.tsx. This is for the
+   boxes of text, which have to make do with the browser's. */
 * {
   scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-}
-*:hover {
   scrollbar-color: var(--color-text-faint) transparent;
 }
 

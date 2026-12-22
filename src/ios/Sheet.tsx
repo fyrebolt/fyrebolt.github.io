@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { VelocityTracker } from '../os/gesture';
 import { useApp } from '../os/hooks';
 import Glyph from './Glyph';
+import Scroll from './Scroll';
 import './sheet.css';
 
 /**
@@ -116,9 +117,9 @@ export default function Sheet({
             <Glyph name="x" size={18} weight={2.4} />
           </button>
         </header>
-        <div className="sheet-body">
+        <Scroll className="sheet-body">
           {typeof children === 'function' ? children(close) : children}
-        </div>
+        </Scroll>
       </div>
     </div>,
     overlay,

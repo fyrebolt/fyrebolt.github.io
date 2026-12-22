@@ -17,6 +17,7 @@
 
 .classic {
   --edge: 10px;
+  position: relative;
   height: 100%;
   display: grid;
   grid-template-columns: 226px minmax(0, 1fr);
@@ -102,6 +103,7 @@
   padding: 18px 16px calc(40px + var(--safe-b)) 20px;
   overflow: hidden auto;
   overscroll-behavior: contain;
+  scroll-padding-bottom: calc(20 * var(--u) + var(--safe-b));
 }
 .classic-page > h2 {
   font-size: 28px;

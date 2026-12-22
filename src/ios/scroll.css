@@ -1,0 +1,41 @@
+/* Something that scrolls, and the bar beside it. See Scroll.tsx, and scrollbar.ts
+   for where the bar goes. */
+[data-scroll] {
+  scrollbar-width: none;
+}
+/* Safari before 18.2. */
+[data-scroll]::-webkit-scrollbar {
+  display: none;
+}
+
+/* It never takes a click itself: it can turn up under a mouse that is only resting
+   there, and the wheel has to go on reaching the page. */
+.scrollbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 39;
+  width: 4px;
+  height: var(--size);
+  border-radius: 99px;
+  background: var(--color-text-primary);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease, width 0.18s ease, height 0.18s ease;
+}
+.scrollbar[data-sideways] {
+  width: var(--size);
+  height: 4px;
+}
+.scrollbar[data-on] {
+  opacity: 0.36;
+  transition-duration: 0.1s, 0.18s, 0.18s;
+}
+.scrollbar[data-near] {
+  width: 8px;
+  opacity: 0.5;
+}
+.scrollbar[data-sideways][data-near] {
+  width: var(--size);
+  height: 8px;
+}

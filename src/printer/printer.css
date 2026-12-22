@@ -145,10 +145,12 @@
   position: absolute;
   inset: 0;
   background: var(--color-bg-primary);
-  animation: reader-in 0.3s ease both;
+  animation: reader-in 0.3s ease;
 }
+/* Not `both`: an animation that goes on holding the opacity it ended with leaves the
+   bar with nothing behind it to blur. */
 .reader .nav {
-  animation: reader-in 0.3s ease both;
+  animation: reader-in 0.3s ease;
 }
 .reader[data-leaving]::before,
 .reader[data-leaving] .nav {

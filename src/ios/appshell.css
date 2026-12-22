@@ -80,6 +80,8 @@
   height: 100%;
   overflow: hidden auto;
   overscroll-behavior: contain;
+  /* Behind the bar at one end, and the Home indicator at the other. */
+  scroll-padding: calc(var(--status) + var(--nav)) 0 calc(20 * var(--u) + var(--safe-b));
   outline: none;
 }
 .shell-body {

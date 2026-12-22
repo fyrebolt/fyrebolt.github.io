@@ -1001,7 +1001,9 @@ The pieces are in [`src/os/`](src/os):
 #### Adding an app
 
 1. Write it as a component with a default export, in a folder of its own under `src/`.
-   Wrap it in [`AppShell`](src/ios/AppShell.tsx) for the title bar and the scrolling.
+   Wrap it in [`AppShell`](src/ios/AppShell.tsx) for the title bar and the scrolling;
+   anything else in it that scrolls is a [`Scroll`](src/ios/Scroll.tsx), so that its bar
+   is the iPad's and not the browser's.
 2. Add an entry to [`src/os/apps.ts`](src/os/apps.ts), and an icon for it at
    `src/os/icons/<id>.svg`.
 3. Give it an address: copy one of the other apps' `index.html`, change the title and
