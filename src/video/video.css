@@ -155,6 +155,71 @@
   height: 1px;
 }
 
+/* A curve to draw on: speed on the timeline, volume in the settings. */
+.curve {
+  position: relative;
+  border-radius: 11px;
+  background: var(--color-fill);
+}
+.curve svg {
+  display: block;
+  touch-action: none;
+  outline: none;
+}
+.curve text {
+  fill: var(--color-text-muted);
+  font-size: 10px;
+}
+.curve-rule {
+  stroke: rgba(255, 255, 255, 0.24);
+  stroke-dasharray: 2 4;
+}
+.curve-area {
+  fill: color-mix(in srgb, var(--tint, var(--color-accent)) 15%, transparent);
+}
+.curve-line {
+  fill: none;
+  stroke: var(--tint, var(--color-accent));
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.curve-point {
+  fill: var(--card);
+  stroke: var(--tint, var(--color-accent));
+  stroke-width: 2.5;
+  cursor: grab;
+}
+.curve-point[data-on] {
+  fill: #fff;
+}
+.curve[data-off],
+.curve[data-hidden] {
+  opacity: 0.4;
+}
+.tl-curve {
+  --card: #17171a;
+  background: color-mix(in oklab, var(--tint) 13%, #17171a);
+}
+.tl-curve[data-on] {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+.tl-curve small,
+.tl-curve p {
+  position: absolute;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+.tl-curve small {
+  left: 7px;
+  font-size: 10px;
+}
+.tl-curve p {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12.5px;
+}
+
 /* ===== The settings ===== */
 .cam-side {
   grid-area: 2 / 2 / 4 / 3;
