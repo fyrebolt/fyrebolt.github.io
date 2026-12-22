@@ -5,7 +5,6 @@
   z-index: 56;
   background: rgba(10, 14, 32, 0.24);
   backdrop-filter: blur(calc(16 * var(--u))) saturate(1.2);
-  -webkit-backdrop-filter: blur(calc(16 * var(--u))) saturate(1.2);
   animation: icon-menu-in 0.26s ease both;
 }
 /* The radius itself, not the whole layer's opacity: that would show the sharp
@@ -14,7 +13,6 @@
   from {
     background-color: rgba(10, 14, 32, 0);
     backdrop-filter: blur(0) saturate(1);
-    -webkit-backdrop-filter: blur(0) saturate(1);
   }
 }
 .icon-menu:has(.menu[data-leaving]) {
