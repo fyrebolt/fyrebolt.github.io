@@ -1,4 +1,5 @@
 import { useRef, type PointerEvent } from 'react';
+import { capture } from './capture';
 import { pulls } from './pull';
 import { stage, type Panel } from './stage';
 
@@ -20,7 +21,7 @@ export function usePull(panel: Panel) {
     onPointerDown: (e: PointerEvent<HTMLElement>) => {
       if (e.button !== 0 || pointer.current !== null) return;
       pointer.current = e.pointerId;
-      e.currentTarget.setPointerCapture(e.pointerId);
+      capture(e);
       pull.distance = Math.max(200, stage.metrics.height * 0.42);
       pull.start(e.clientY, e.timeStamp);
     },

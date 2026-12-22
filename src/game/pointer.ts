@@ -13,6 +13,10 @@
 // Lock is a nicety, not a requirement: without it (denied permission, touch,
 // Safari quirks) we fall back to differencing client coordinates, which feeds
 // the exact same pipeline. Only the "you cannot leave the arena" part is lost.
+//
+// A run started with a finger doesn't ask for it at all. There is no cursor to
+// take, and some browsers say yes anyway: everything that isn't the arena then
+// stops answering, the way out included.
 
 import type { Vec } from './types';
 
@@ -43,6 +47,7 @@ export function createPointerInput(
   let locked = false;
   let last: Vec | null = null;
   let destroyed = false;
+  let byTouch = false;
 
   const push = (dxPx: number, dyPx: number) => {
     const s = Math.max(1, unitScale());
@@ -66,6 +71,10 @@ export function createPointerInput(
     last = null;
   };
 
+  const onDown = (e: PointerEvent) => {
+    byTouch = e.pointerType === 'touch';
+  };
+
   const onLockChangeEvt = () => {
     const now = document.pointerLockElement === el;
     if (now === locked) return;
@@ -77,6 +86,8 @@ export function createPointerInput(
   el.addEventListener('pointermove', onMove);
   el.addEventListener('pointerleave', onLeave);
   document.addEventListener('pointerlockchange', onLockChangeEvt);
+  // Anywhere, not only on the arena: the button that starts a run is over it.
+  window.addEventListener('pointerdown', onDown, true);
 
   return {
     consume() {
@@ -87,7 +98,7 @@ export function createPointerInput(
     },
 
     async lock() {
-      if (destroyed || locked) return locked;
+      if (destroyed || locked || byTouch) return locked;
       // `unadjustedMovement` turns off OS mouse acceleration, which matters a
       // lot for a precision game — but it is not universally supported, and
       // some browsers reject the whole request rather than ignoring the flag.
@@ -116,6 +127,7 @@ export function createPointerInput(
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerleave', onLeave);
       document.removeEventListener('pointerlockchange', onLockChangeEvt);
+      window.removeEventListener('pointerdown', onDown, true);
       if (document.pointerLockElement === el) document.exitPointerLock();
     },
   };

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { appById } from './apps';
 import { isTouchscreen } from './device';
 import { useOS } from './hooks';
+import { stage } from './stage';
 
 const KEY = 'ipad.home-hint';
 /** Said this many times and not taken up, it isn't wanted. */
@@ -8,6 +10,8 @@ const TRIES = 3;
 /** Once an app has settled in, in ms, and for how long. */
 const WAIT = 1500;
 const STAY = 5200;
+
+const PRESSES = ['pointerdown', 'keydown'] as const;
 
 const read = () => {
   try {
@@ -49,10 +53,18 @@ export default function HomeHint() {
       write(read() + 1);
     }, WAIT);
     const off = window.setTimeout(() => setShowing(false), WAIT + STAY);
-    return () => {
+    const stop = () => {
       window.clearTimeout(on);
       window.clearTimeout(off);
       setShowing(false);
+    };
+    // Whoever has started playing has no eyes for it, and it would be over
+    // something they need.
+    const playing = appById(stage.state.front)?.category === 'games';
+    if (playing) for (const e of PRESSES) window.addEventListener(e, stop, true);
+    return () => {
+      stop();
+      for (const e of PRESSES) window.removeEventListener(e, stop, true);
     };
   }, [inApp]);
 
