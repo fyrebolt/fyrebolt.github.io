@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws the iPad's wallpapers.
 
-    pip install numpy pillow
+    pip install numpy pillow                   and ffmpeg, with libaom in it
     python3 scripts/wallpapers.py              every one of them
     python3 scripts/wallpapers.py tide dusk    just those
 
@@ -12,14 +12,16 @@ whatever is behind. All of the mixing is done in linear light, which is what
 keeps the middle of a gradient from going grey.
 
 To add one, give it a palette in WALLPAPERS and an entry in src/os/wallpapers.ts.
-Three files come out per wallpaper, into src/os/wallpapers/:
+Four files come out per wallpaper, into src/os/wallpapers/:
 
-    <id>.webp         the wallpaper
+    <id>.avif         the wallpaper
+    <id>.webp         the same, for a browser that can't read that
     <id>-small.webp   the same thing, for choosing it by
-    <id>-blur.webp    a few hundred bytes of colour, to show until it has loaded
+    <id>-blur.webp    a kilobyte or so of colour, to show until it has loaded
                       and to dissolve into behind an open app
 """
 
+import subprocess
 import sys
 from multiprocessing import Pool
 from pathlib import Path
@@ -164,18 +166,41 @@ def draw(spec):
         light = light + (rim * s["rim"] * lit)[..., None]
 
     light = light.reshape(HEIGHT, OVERSAMPLE, WIDTH, OVERSAMPLE, 3).mean((1, 3))
-    # A breath of noise, or the gradients band.
-    out = encoded(light)
-    out = out + (np.random.default_rng(3).random(out.shape) - 0.5) / 255 * 1.6
-    return Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8))
+    return np.clip(encoded(light), 0, 1)
+
+
+def save_smooth(picture, path):
+    """Saves it with ten bits to a colour.
+
+    Eight are enough to look at but not to compress. A long gradient then comes out
+    in tiles, each a shade away from the next.
+    """
+    pixels = np.round(picture * 65535).astype(">u2").tobytes()
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y",
+         "-f", "rawvideo", "-pix_fmt", "rgb48be", "-s", f"{WIDTH}x{HEIGHT}", "-i", "-",
+         "-vf", "scale=out_color_matrix=bt709:out_range=pc:flags=accurate_rnd,format=yuv420p10le",
+         "-color_range", "pc", "-colorspace", "bt709",
+         "-color_primaries", "bt709", "-color_trc", "iec61966-2-1",
+         "-c:v", "libaom-av1", "-still-picture", "1", "-crf", "12", "-cpu-used", "2",
+         str(path)],
+        input=pixels, check=True,
+    )  # fmt: skip
 
 
 def make(name):
-    picture = draw(WALLPAPERS[name])
+    drawn = draw(WALLPAPERS[name])
+    save_smooth(drawn, OUT / f"{name}.avif")
+
+    # A breath of noise, or the gradients band.
+    noise = (np.random.default_rng(3).random(drawn.shape) - 0.5) / 255 * 1.6
+    picture = Image.fromarray((np.clip(drawn + noise, 0, 1) * 255 + 0.5).astype(np.uint8))
     picture.save(OUT / f"{name}.webp", quality=84, method=6)
     picture.resize((480, 331), Image.LANCZOS).save(OUT / f"{name}-small.webp", quality=82, method=6)
+
+    # Lossless: stretched over a whole display, the marks of compression would show.
     tiny = picture.resize((192, 132), Image.LANCZOS).filter(ImageFilter.GaussianBlur(9))
-    tiny.save(OUT / f"{name}-blur.webp", quality=60, method=6)
+    tiny.resize((48, 33), Image.BOX).save(OUT / f"{name}-blur.webp", lossless=True, quality=100, method=6)
     return name
 
 

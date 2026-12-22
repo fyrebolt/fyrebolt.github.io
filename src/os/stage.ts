@@ -685,6 +685,8 @@ export class Stage {
             ? { ...slot, cx: slot.cx - (reduced ? 0 : this.metrics.width * 0.22) }
             : this.zoomRect(id, this.wins.get(front)?.rect ?? this.full(), front);
         win.jump(start);
+        // It was last seen turning into its icon, and that isn't what comes back.
+        win.cover.jump(0);
         win.alpha.jump(wasHome || reduced ? 0 : 1);
       }
       win.cover.to(0, COVER_OUT);

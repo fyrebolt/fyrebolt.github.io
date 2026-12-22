@@ -129,7 +129,10 @@ export default function OS() {
           }}
         >
           <div className="wallpaper" style={{ backgroundImage: `url(${paper.blur})` }}>
-            <img key={paper.id} src={paper.src} alt="" draggable={false} decoding="async" />
+            <picture key={paper.id}>
+              <source srcSet={paper.avif} type="image/avif" />
+              <img src={paper.webp} alt="" draggable={false} decoding="async" />
+            </picture>
           </div>
           <div
             ref={blur}
