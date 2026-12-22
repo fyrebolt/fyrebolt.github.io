@@ -11,7 +11,7 @@
 
 import type { ComponentType } from 'react';
 
-export type AppCategory = 'work' | 'games' | 'creativity' | 'social';
+export type AppCategory = 'essentials' | 'games' | 'creativity' | 'social';
 
 export interface AppDef {
   /** Stable id; also the name of its icon file. */
@@ -47,7 +47,7 @@ export const APPS: readonly AppDef[] = [
     title: 'App Store | Hastin Chen',
     route: '/appstore/',
     blurb: 'A portfolio of past projects.',
-    category: 'work',
+    category: 'essentials',
     background: 'var(--color-bg-plain)',
     dock: true,
     load: () => import('../appstore/AppStore.tsx'),
@@ -58,7 +58,7 @@ export const APPS: readonly AppDef[] = [
     title: 'About Me | Hastin Chen',
     route: '/about/',
     blurb: 'Who I am, what I write, how to reach me.',
-    category: 'work',
+    category: 'essentials',
     background: 'var(--color-bg-primary)',
     dock: true,
     load: () => import('../about/AboutApp.tsx'),
@@ -69,7 +69,7 @@ export const APPS: readonly AppDef[] = [
     title: 'Printer | Hastin Chen',
     route: '/printer/',
     blurb: 'View my résumé as a printed page.',
-    category: 'work',
+    category: 'essentials',
     background: 'var(--color-bg-primary)',
     dock: true,
     load: () => import('../printer/Printer.tsx'),
@@ -138,6 +138,16 @@ export const APPS: readonly AppDef[] = [
     category: 'social',
     background: 'var(--color-bg-primary)',
     load: () => import('../instagram/InstagramTracker.tsx'),
+  },
+  {
+    id: 'settings',
+    label: 'Settings',
+    title: 'Settings | Hastin Chen',
+    route: '/settings/',
+    blurb: 'Dark mode, wallpaper, sound, and how to get around.',
+    category: 'essentials',
+    background: 'var(--color-bg-primary)',
+    load: () => import('../settings/SettingsApp.tsx'),
   },
   // The LinkedIn tracker still builds and still opens at /linkedin/, but it
   // isn't finished — LinkedIn cuts off a scripted session after a handful of

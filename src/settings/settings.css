@@ -1,0 +1,323 @@
+/* ===== Settings ===== */
+.settings {
+  height: 100%;
+  background: var(--color-bg-primary);
+}
+.settings[data-wide] {
+  display: grid;
+  grid-template-columns: clamp(290px, 31cqw, 350px) 1fr;
+}
+.settings-side,
+.settings-main {
+  min-width: 0;
+  min-height: 0;
+}
+.settings-side {
+  border-right: 1px solid var(--color-hairline);
+}
+.settings-side .shell {
+  --pad: 16px;
+}
+.settings-side .shell-title {
+  padding-left: 6px;
+}
+
+/* ===== The list ===== */
+.settings-who {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 12px 14px;
+  border-radius: 22px;
+  background: var(--color-bg-surface);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+.settings-who:hover {
+  background: color-mix(in srgb, var(--color-bg-surface), var(--color-text-primary) 4%);
+}
+.settings-avatar {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(#a9b4cc, #7682a0);
+  color: #fff;
+  font-size: 20px;
+  font-weight: 600;
+}
+.settings-who > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.settings-who b {
+  display: block;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.settings-who small {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+:is(.settings-who, .settings-list) > svg:last-child,
+.settings-list .ios-row > svg:last-child {
+  color: var(--color-text-faint);
+}
+.settings-list {
+  margin-top: 20px;
+  overflow: hidden;
+}
+.settings .ios-row {
+  --row-inset: 57px;
+  width: 100%;
+  border: 0;
+  background: none;
+  font-size: 16px;
+  text-align: left;
+}
+.settings-list .ios-row {
+  gap: 13px;
+  padding: 8px 14px;
+}
+.settings[data-wide] .settings-list {
+  padding: 5px;
+}
+/* Beside its page the list is a set of tabs, so the lines between go. */
+.settings[data-wide] .settings-list .ios-row {
+  min-height: 44px;
+  padding: 6px 9px;
+  border-radius: 17px;
+}
+.settings[data-wide] .settings-list .ios-row::before {
+  display: none;
+}
+.settings-list .ios-row[aria-current],
+.settings-list .ios-row[aria-current]:hover {
+  background: var(--color-accent);
+  color: #fff;
+}
+[aria-current] > .settings-tile {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.34);
+}
+.settings-tile {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: #fff;
+}
+.settings-name {
+  flex: 1;
+  min-width: 0;
+}
+.settings-value {
+  color: var(--color-text-muted);
+  text-align: right;
+}
+
+/* ===== Pages ===== */
+.settings .ios-group .ios-row {
+  --row-inset: 16px;
+}
+.settings label.ios-row {
+  cursor: pointer;
+}
+.settings a.ios-row > svg {
+  margin-left: -5px;
+  color: var(--color-text-faint);
+}
+.settings-slider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--color-text-muted);
+}
+.settings-slider .ios-slider {
+  flex: 1;
+}
+.settings .settings-reset {
+  color: var(--color-negative);
+  cursor: pointer;
+}
+.settings-keys {
+  display: flex;
+  gap: 6px;
+}
+.settings-keys kbd {
+  min-width: 28px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: var(--color-fill);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Light and dark, each on a small iPad. */
+.looks {
+  display: flex;
+  justify-content: center;
+  gap: clamp(28px, 9cqw, 74px);
+  padding: 24px 16px 20px;
+}
+.look,
+.paper {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  outline: none;
+}
+.looks + .ios-row {
+  box-shadow: 0 -1px var(--color-hairline);
+}
+.look-screen {
+  position: relative;
+  width: 118px;
+  aspect-ratio: 1210 / 834;
+  overflow: clip;
+  border: 4px solid #1b1c20;
+  border-radius: 13px;
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+.look-screen img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.look-screen i,
+.look-screen b {
+  position: absolute;
+  border-radius: 5px;
+  background: #fff;
+}
+.look-screen i:nth-of-type(1) {
+  inset: 13% 54% 53% 11%;
+}
+.look-screen i:nth-of-type(2) {
+  inset: 13% 11% 53% 54%;
+}
+.look-screen b {
+  inset: auto 22% 8%;
+  height: 19%;
+  opacity: 0.55;
+}
+.look-screen[data-look='dark'] img {
+  filter: brightness(0.72);
+}
+.look-screen[data-look='dark'] :is(i, b) {
+  background: #1c1c1e;
+}
+.look-check {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--color-border);
+  color: transparent;
+}
+[aria-checked='true'] > .look-check,
+[aria-checked='true'] .paper-picture .look-check {
+  background: var(--color-accent);
+  box-shadow: none;
+  color: #fff;
+}
+.look:focus-visible .look-screen,
+.paper:focus-visible .paper-picture {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+/* ===== Wallpapers ===== */
+.papers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+}
+.paper {
+  justify-items: stretch;
+  gap: 7px;
+}
+.paper-picture {
+  position: relative;
+  aspect-ratio: 1210 / 834;
+  overflow: clip;
+  border-radius: 14px;
+  background-size: cover;
+}
+.paper-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.paper .look-check {
+  position: absolute;
+  right: 9px;
+  bottom: 9px;
+  width: 24px;
+  height: 24px;
+  opacity: 0;
+}
+.paper[aria-checked='true'] .look-check {
+  opacity: 1;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+/* ===== Gestures ===== */
+.gestures {
+  list-style: none;
+}
+.settings .gestures .ios-row {
+  --row-inset: 154px;
+  gap: 20px;
+  padding: 14px 18px;
+}
+.gestures b {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+}
+.gestures small {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.38;
+}
+.gestures .demo {
+  --u: 1px;
+  flex: none;
+}
+/* Not all at once: six of anything in step looks like a drill. */
+.gestures li:nth-child(3n + 2) .demo * {
+  animation-delay: -1.2s;
+}
+.gestures li:nth-child(3n) .demo * {
+  animation-delay: -2.3s;
+}
+@container app (max-width: 560px) {
+  .settings .gestures .ios-row {
+    --row-inset: 142px;
+    gap: 16px;
+    padding: 14px;
+  }
+  .papers {
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 12px;
+  }
+}

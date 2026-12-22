@@ -67,6 +67,8 @@ export default defineConfig({
         gif: resolve(__dirname, 'gif/index.html'),
         // Retake → recorded-takes puzzle platformer (served at /retake/)
         retake: resolve(__dirname, 'retake/index.html'),
+        // Settings (served at /settings/)
+        settings: resolve(__dirname, 'settings/index.html'),
       },
     },
   },
