@@ -8,7 +8,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { CLOSE, FrameClock, OPEN, SETTLE, Spring, TRACK } from '../src/os/spring.ts';
-import { letGo, project, resolvePan, rubberband, VelocityTracker } from '../src/os/gesture.ts';
+import {
+  heading,
+  letGo,
+  project,
+  resolvePan,
+  rubberband,
+  VelocityTracker,
+} from '../src/os/gesture.ts';
 
 const PRESETS = { TRACK, OPEN, CLOSE, SETTLE };
 const near = (got, want, within, what) =>
@@ -174,6 +181,10 @@ test('swipes on the Home bar mean what they mean on an iPad', () => {
     ['a long, slow one, nearly to the top', { up: 620, vUp: 60 }, 'home'],
     ['up, and then a pause', { up: 260 }, 'switcher'],
     ['up, and then most of the way back', { up: 300, vUp: -700 }, 'cancel'],
+    ['up to the top, sinking a little as it stops', { up: 760, vUp: -400 }, 'home'],
+    ['halfway up, sinking a little as it stops', { up: 400, vUp: -200 }, 'switcher'],
+    ['up to the top, and halfway back', { up: 760, vUp: -900 }, 'switcher'],
+    ['up to the top, and thrown back down', { up: 760, vUp: -2400 }, 'cancel'],
     ['hardly at all', { up: 5 }, 'cancel'],
     ['along it, to the right', { dx: 420, up: 12 }, 'previous'],
     ['along it, to the left', { dx: -420, up: 12 }, 'next'],
@@ -190,6 +201,26 @@ test('swipes on the Home bar mean what they mean on an iPad', () => {
       assert.equal(resolvePan({ ...still, ...pan, ...screen }), want, `${name}, ${screen.width} wide`);
     }
   }
+});
+
+test('letting go lower down, or faster on the way down, never ends higher up', () => {
+  const rank = { cancel: 0, switcher: 1, home: 2 };
+  for (const screen of [IPAD, PHONE]) {
+    const at = (up, vUp) => rank[resolvePan({ ...still, up, vUp, ...screen })];
+    for (let up = 0; up <= screen.height; up += 20) {
+      for (let vUp = 0; vUp >= -3000; vUp -= 100) {
+        assert.ok(at(up, vUp) <= at(up + 20, vUp), `${up} up at ${vUp}, against 20 more`);
+        assert.ok(at(up, vUp - 100) <= at(up, vUp), `${up} up at ${vUp}, against 100 faster`);
+      }
+    }
+    assert.equal(at(screen.height, 0), rank.home, 'all the way up');
+  }
+});
+
+test('being thrown up adds nothing to how far up it was', () => {
+  assert.equal(heading(300, 0), 300);
+  assert.equal(heading(300, 1500), 300);
+  assert.ok(heading(300, -100) < 300 && heading(300, -100) > heading(300, -200));
 });
 
 // ===== Coasting and edges =====

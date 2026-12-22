@@ -15,7 +15,16 @@
 import type { ComponentType } from 'react';
 import { flushSync } from 'react-dom';
 import { appById } from './apps.ts';
-import { clamp, lerp, letGo, project, resolvePan, rubberband, VelocityTracker } from './gesture.ts';
+import {
+  clamp,
+  heading,
+  lerp,
+  letGo,
+  project,
+  resolvePan,
+  rubberband,
+  VelocityTracker,
+} from './gesture.ts';
 import { deviceMetrics, dragRect, switcherLayout, type DeviceMetrics, type Rect } from './layout.ts';
 import { appForPath, currentUrl, navigate } from './router.ts';
 import { reducedMotion } from './settings.ts';
@@ -831,6 +840,14 @@ export class Stage {
 
   // --- The Home indicator ---------------------------------------------------
 
+  /**
+   * Fingers stay on the glass, but a mouse can go on past the top of it. What it
+   * holds waits there, however it moves about, until it comes back or lets go.
+   */
+  private onGlass(y: number): number {
+    return clamp(y, 0, this.metrics.height);
+  }
+
   panStart(x: number, y: number, t: number) {
     this.tracker.reset();
     this.tracker.add(x, y, t);
@@ -840,6 +857,7 @@ export class Stage {
   panMove(x: number, y: number, t: number) {
     const pan = this.pan;
     if (!pan) return;
+    y = this.onGlass(y);
     this.tracker.add(x, y, t);
     const dx = x - pan.x0;
     const up = pan.y0 - y;
@@ -864,8 +882,12 @@ export class Stage {
     // rails and can be waved about freely.
     const wall = dx > 0 ? i === 0 : i === running.length - 1;
     const free = smooth(up / height, 0.04, 0.14);
-    const side = wall ? rubberband(dx, width * 0.35) * (1 - free) + dx * free : dx;
+    // Never more than one app along, which is as far as letting go would take it.
+    const along = clamp(dx, -width * (1 + FILM_GAP), width * (1 + FILM_GAP));
+    const side = wall ? rubberband(dx, width * 0.35) * (1 - free) + dx * free : along;
     const rect = dragRect(up, pan.x0 + side, pan.x0, width, height, screenRadius);
+    // Waved about, but not out of sight.
+    rect.cx = lerp(rect.cx, clamp(rect.cx, 0, width), free);
     // Beside each other for as long as a sideways swipe could still be meant,
     // then out to where the switcher has them.
     const spread = smooth(up / height, 0.1, 0.24);
@@ -949,13 +971,14 @@ export class Stage {
     if (!pan.moved) return true;
     const { width, height, compact } = this.metrics;
     const v = this.tracker.at(t);
-    const up = pan.y0 - y;
+    const up = pan.y0 - this.onGlass(y);
+    const end = heading(up, -v.y);
     if (pan.from === 'switcher') {
-      if (up > height * 0.05) this.goHome();
+      if (end > height * 0.05) this.goHome();
       return false;
     }
     if (pan.from === 'home') {
-      if (up > height * 0.11 && -v.y < 900 && this.state.running.length) this.openSwitcher();
+      if (end > height * 0.11 && -v.y < 900 && this.state.running.length) this.openSwitcher();
       else {
         this.goHome();
         if (-v.y > 300) this.onHomeFlick?.();
