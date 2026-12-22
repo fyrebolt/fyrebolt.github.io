@@ -3,6 +3,13 @@
 import { useEffect, useState } from 'react';
 import { deviceMetrics, type DeviceMetrics } from './layout.ts';
 
+/** What the key next to the space bar is called on the visitor's keyboard. */
+export const COMMAND = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+
+/** A shortcut, the way it is written on that keyboard: ⇧⌘Z, or Ctrl+Shift+Z. */
+export const shortcut = (key: string, shift = false) =>
+  COMMAND === '⌘' ? `${shift ? '⇧' : ''}⌘${key}` : `Ctrl+${shift ? 'Shift+' : ''}${key}`;
+
 /** Whether the screen being looked at is itself something you touch. */
 export const isTouchscreen = () => window.matchMedia('(pointer: coarse)').matches;
 
