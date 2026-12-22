@@ -8,7 +8,7 @@
 // touched (their bytes were copied on insert).
 
 import { useEffect, useRef, useState } from 'react';
-import type { LibraryEntry } from './persist';
+import type { LibraryEntry } from '../../project/persist';
 
 interface Props {
   title: string;

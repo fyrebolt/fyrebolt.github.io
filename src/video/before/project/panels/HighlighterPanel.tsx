@@ -3,8 +3,8 @@
 // HighlightRectEditor); this panel owns colour / opacity / size / sweep timing.
 
 import { DangerButton, Field, NumberField, Slider } from '../ui';
-import { round2 } from '../constants';
-import type { HighlighterLayer } from '../types';
+import { round2 } from '../../../project/constants';
+import type { HighlighterLayer } from '../../../project/types';
 
 interface Props {
   layer: HighlighterLayer;

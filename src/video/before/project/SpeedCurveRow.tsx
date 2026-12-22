@@ -8,8 +8,8 @@
 
 import { useCallback, useRef } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import type { SpeedPoint } from '../timemachine/types';
-import { FREEZE_EPS, MAX_SPEED, sortedSpeeds } from '../timemachine/types';
+import type { SpeedPoint } from '../../timemachine/types';
+import { FREEZE_EPS, MAX_SPEED, sortedSpeeds } from '../../timemachine/types';
 
 const H = 64; // lane height, px (also the SVG viewBox height)
 const VW = 1000; // viewBox width — stretches to the row via preserveAspectRatio=none

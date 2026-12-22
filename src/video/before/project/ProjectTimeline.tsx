@@ -18,23 +18,23 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import type { Attachment, CaptionEl } from '../captions/types';
-import { elementEnd as captionEnd, staticWindowOf } from '../captions/types';
-import type { ZoomKeyframe } from '../zoom/types';
-import { sortedZooms } from '../zoom/types';
-import type { GuideSettings, TimeSnapTarget } from '../transform/snapEngine';
-import { snapTime } from '../transform/snapEngine';
-import { clockTime } from './constants';
-import type { Marker } from './markers';
+import type { Attachment, CaptionEl } from '../../captions/types';
+import { elementEnd as captionEnd, staticWindowOf } from '../../captions/types';
+import type { ZoomKeyframe } from '../../zoom/types';
+import { sortedZooms } from '../../zoom/types';
+import type { GuideSettings, TimeSnapTarget } from '../../transform/snapEngine';
+import { snapTime } from '../../transform/snapEngine';
+import { clockTime } from '../../project/constants';
+import type { Marker } from '../../project/markers';
 import SpeedCurveRow from './SpeedCurveRow';
 import ClipLane from './ClipLane';
 import type { ClipExtent } from './ClipLane';
-import type { SketchElement } from '../sketch/types';
-import type { Highlighter } from '../highlight/types';
-import type { DramaticWord } from '../dramatic/types';
-import { elementEnd as dramaticEnd } from '../dramatic/types';
-import type { StickerElement } from '../sticker/types';
-import type { MusicElement } from '../music/types';
+import type { SketchElement } from '../../sketch/types';
+import type { Highlighter } from '../../highlight/types';
+import type { DramaticWord } from '../../dramatic/types';
+import { elementEnd as dramaticEnd } from '../../dramatic/types';
+import type { StickerElement } from '../../sticker/types';
+import type { MusicElement } from '../../music/types';
 import type {
   BannerLayer,
   CaptionLayer,
@@ -45,8 +45,8 @@ import type {
   SketchLayer,
   StickerLayer,
   ZoomLayer,
-} from './types';
-import { dramaticSpans, layerSpan } from './types';
+} from '../../project/types';
+import { dramaticSpans, layerSpan } from '../../project/types';
 
 const MIN_DURATION = 0.2;
 const MIN_ATTACH_DURATION = 0.2;

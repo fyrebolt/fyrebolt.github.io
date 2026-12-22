@@ -5,9 +5,9 @@
 // overlap in time — the timeline drag clamps to neighbours.
 
 import { DangerButton, Field, NumberField, Slider } from '../ui';
-import { round2 } from '../constants';
-import type { WordMode } from '../../dramatic/types';
-import type { DramaticLayer } from '../types';
+import { round2 } from '../../../project/constants';
+import type { WordMode } from '../../../dramatic/types';
+import type { DramaticLayer } from '../../../project/types';
 
 const MODES: [WordMode, string][] = [
   ['normal', 'Word'],

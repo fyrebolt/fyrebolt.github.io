@@ -12,8 +12,8 @@
 //     clip is until it is placed.
 
 import { DangerButton, NumberField } from '../ui';
-import { round2 } from '../constants';
-import type { VideoClip } from '../clips';
+import { round2 } from '../../../project/constants';
+import type { VideoClip } from '../../../project/clips';
 
 interface Props {
   clip: VideoClip;

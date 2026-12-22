@@ -4,8 +4,8 @@
 // and by dragging the chip sideways, mirroring the zoom track's duration handle.
 
 import { ChoiceGrid, Field, NumberInput, Toggle } from '../ui';
-import type { VideoClip } from '../clips';
-import type { Transition, TransitionDir, TransitionKind } from '../transitions';
+import type { VideoClip } from '../../../project/clips';
+import type { Transition, TransitionDir, TransitionKind } from '../../../project/transitions';
 import {
   DIR_OPTIONS,
   MIN_TRANSITION_DUR,
@@ -14,7 +14,7 @@ import {
   labelOf,
   maxDurationAt,
   transitionAt,
-} from '../transitions';
+} from '../../../project/transitions';
 
 interface Props {
   clips: VideoClip[];

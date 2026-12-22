@@ -4,10 +4,10 @@
 // placement happens via the on-canvas SketchRectEditor, and timing lives here.
 
 import { DangerButton, Field, NumberField, Slider } from '../ui';
-import { round2 } from '../constants';
+import { round2 } from '../../../project/constants';
 import SketchPad from '../../sketch/SketchPad';
-import type { SketchStroke } from '../../sketch/types';
-import type { SketchLayer } from '../types';
+import type { SketchStroke } from '../../../sketch/types';
+import type { SketchLayer } from '../../../project/types';
 
 export interface Pen {
   color: string;

@@ -4,9 +4,9 @@
 
 import { useState } from 'react';
 import { DangerButton, Field, NumberField, NumberInput, Slider } from '../ui';
-import { round2 } from '../constants';
-import { ALL_FONTS, FONT_POOLS, poolById } from '../../captions/fonts';
-import { captionWords, staticWindowOf } from '../../captions/types';
+import { round2 } from '../../../project/constants';
+import { ALL_FONTS, FONT_POOLS, poolById } from '../../../captions/fonts';
+import { captionWords, staticWindowOf } from '../../../captions/types';
 import type {
   Attachment,
   AttachmentType,
@@ -17,8 +17,8 @@ import type {
   Legibility,
   TextAlign,
   TypewriterCaption,
-} from '../../captions/types';
-import type { CaptionLayer } from '../types';
+} from '../../../captions/types';
+import type { CaptionLayer } from '../../../project/types';
 
 const ATTACH_MIN = 0.2;
 

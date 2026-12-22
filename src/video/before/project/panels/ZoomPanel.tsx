@@ -2,12 +2,12 @@
 // Ported from the classic ZoomTool controls.
 
 import { DangerButton, Field, NumberField } from '../ui';
-import { round2 } from '../constants';
-import { outputSizeFor } from '../../render';
-import type { RatioKey } from '../../types';
-import type { ZoomKeyframe, ZoomRect } from '../../zoom/types';
-import { sortedZooms } from '../../zoom/types';
-import type { ZoomLayer } from '../types';
+import { round2 } from '../../../project/constants';
+import { outputSizeFor } from '../../../render';
+import type { RatioKey } from '../../../types';
+import type { ZoomKeyframe, ZoomRect } from '../../../zoom/types';
+import { sortedZooms } from '../../../zoom/types';
+import type { ZoomLayer } from '../../../project/types';
 
 /** A centred crop at the output aspect ratio, ~65% scale — a clean default zoom-in. */
 function defaultZoomRect(srcW: number, srcH: number, ratio: RatioKey): ZoomRect {

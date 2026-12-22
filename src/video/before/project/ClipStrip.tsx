@@ -9,10 +9,10 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import type { VideoClip } from './clips';
-import Glyph from '../../ios/Glyph';
-import { baseDuration, clipGlyph, clipHold, clipLen, clipSpeed, isFrozen, isStill, MIN_CLIP_LEN } from './clips';
-import { glyphOf, labelOf, maxDurationAt, transitionAt, MIN_TRANSITION_DUR } from './transitions';
+import type { VideoClip } from '../../project/clips';
+import Glyph from '../../../ios/Glyph';
+import { baseDuration, clipGlyph, clipHold, clipLen, clipSpeed, isFrozen, isStill, MIN_CLIP_LEN } from '../../project/clips';
+import { glyphOf, labelOf, maxDurationAt, transitionAt, MIN_TRANSITION_DUR } from '../../project/transitions';
 
 const CARD_W = 150; // px, fixed
 const CARD_GAP = 8; // px, must match the flex gap below
