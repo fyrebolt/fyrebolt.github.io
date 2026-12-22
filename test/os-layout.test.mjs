@@ -152,3 +152,15 @@ test('it gets smaller all the way up, and never disappears', () => {
     was = w;
   }
 });
+
+test('the screen begins on a whole pixel, whatever the window and the display', () => {
+  for (const [w, h] of [...DESKTOPS, [1536, 730], [1455, 817], [1903, 969], [1366, 768]]) {
+    for (const dpr of [1, 1.25, 1.5, 2]) {
+      const { width, height } = deviceMetrics(w, h, { px: 1 / dpr });
+      for (const [room, size] of [[w, width], [h, height]]) {
+        const from = ((room - size) / 2) * dpr;
+        assert.ok(Math.abs(from - Math.round(from)) < 1e-6, `${w}×${h} at ${dpr}×: begins at ${from}`);
+      }
+    }
+  }
+});

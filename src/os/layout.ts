@@ -41,6 +41,8 @@ export interface DeviceMetrics {
   height: number;
   /** One iPad point, in CSS px. */
   u: number;
+  /** One pixel of the display, in CSS px. */
+  px: number;
   bezel: number;
   outerRadius: number;
   screenRadius: number;
@@ -51,7 +53,7 @@ export interface DeviceMetrics {
 export function deviceMetrics(
   vw: number,
   vh: number,
-  { bleed = false, safe = NO_INSETS }: { bleed?: boolean; safe?: Insets } = {},
+  { bleed = false, safe = NO_INSETS, px = 1 }: { bleed?: boolean; safe?: Insets; px?: number } = {},
 ): DeviceMetrics {
   const landscape = vw >= vh;
   const margin = Math.min(44, Math.max(14, Math.min(vw, vh) * 0.034));
@@ -65,9 +67,11 @@ export function deviceMetrics(
   const short = (long * SHORT) / LONG;
 
   if (!bleed && long >= MIN_FRAMED.long && short >= MIN_FRAMED.short) {
-    // Whole pixels: a screen edge on a half pixel is a permanently soft line.
-    const width = Math.round(landscape ? long : short);
-    const height = Math.round(landscape ? short : long);
+    // Whole pixels, and as many on one side of it as on the other. A screen that begins
+    // halfway into one has a soft edge for good, and so has everything drawn on it.
+    const fit = (room: number, size: number) => room - 2 * px * Math.round((room - size) / (2 * px));
+    const width = fit(vw, landscape ? long : short);
+    const height = fit(vh, landscape ? short : long);
     return {
       mode: 'frame',
       compact: false,
@@ -75,6 +79,7 @@ export function deviceMetrics(
       width,
       height,
       u: long / LONG,
+      px,
       bezel: Math.round(long * BEZEL),
       outerRadius: long * OUTER_RADIUS,
       screenRadius: long * SCREEN_RADIUS,
@@ -94,6 +99,7 @@ export function deviceMetrics(
       ? // A phone is laid out in iPhone points, 393 across.
         Math.min(1.2, Math.max(0.82, Math.min(vw, vh) / 393))
       : Math.min(1.35, Math.min(vw / (landscape ? LONG : SHORT), vh / (landscape ? SHORT : LONG))),
+    px,
     bezel: 0,
     outerRadius: 0,
     screenRadius: 0,

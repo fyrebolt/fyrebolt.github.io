@@ -65,8 +65,8 @@
 .dot::before {
   content: '';
   display: block;
-  width: max(5px, calc(6.4 * var(--u)));
-  height: max(5px, calc(6.4 * var(--u)));
+  width: round(max(5px, 6.4 * var(--u)), var(--px));
+  height: round(max(5px, 6.4 * var(--u)), var(--px));
   margin: auto;
   border-radius: 50%;
   background: #fff;
@@ -83,12 +83,15 @@
   box-shadow: 0 0 0 3px var(--color-focus);
 }
 
-/* ===== Icons ===== */
+/* ===== Icons =====
+   A whole number of pixels across, as are the small circles. The browser moves each
+   edge of a box to the nearest one by itself, and anything else can come out a pixel
+   taller than it is wide. */
 .icon {
   position: relative;
   display: block;
-  width: calc(68 * var(--u));
-  height: calc(68 * var(--u));
+  width: round(68 * var(--u), var(--px));
+  height: round(68 * var(--u), var(--px));
   padding: 0;
   border: 0;
   background: none;
@@ -151,8 +154,8 @@
   text-shadow: 0 0 calc(6 * var(--u)) rgba(0, 0, 0, 0.32), 0 0.5px 1px rgba(0, 0, 0, 0.22);
 }
 .screen[data-compact] .icon {
-  width: calc(60 * var(--u));
-  height: calc(60 * var(--u));
+  width: round(60 * var(--u), var(--px));
+  height: round(60 * var(--u), var(--px));
 }
 
 /* ===== Dock ===== */
@@ -322,8 +325,8 @@
   box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.28);
 }
 .folder .icon {
-  width: calc(68 * var(--u));
-  height: calc(68 * var(--u));
+  width: round(68 * var(--u), var(--px));
+  height: round(68 * var(--u), var(--px));
 }
 .folder > .icon-label {
   top: calc(100% + 9 * var(--u));
@@ -401,8 +404,8 @@
   border-radius: calc(30 * var(--u));
 }
 .screen[data-compact] .folder .icon {
-  width: calc(60 * var(--u));
-  height: calc(60 * var(--u));
+  width: round(60 * var(--u), var(--px));
+  height: round(60 * var(--u), var(--px));
 }
 
 /* ===== Widgets ===== */
@@ -454,8 +457,8 @@
 }
 .w-avatar {
   flex: none;
-  width: calc(54 * var(--u));
-  height: calc(54 * var(--u));
+  width: round(54 * var(--u), var(--px));
+  height: round(54 * var(--u), var(--px));
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -492,8 +495,8 @@
 }
 @container widget (1.79 <= aspect-ratio < 2.15) {
   .w-avatar {
-    width: calc(64 * var(--u));
-    height: calc(64 * var(--u));
+    width: round(64 * var(--u), var(--px));
+    height: round(64 * var(--u), var(--px));
     font-size: calc(25 * var(--u));
   }
   .w-profile h1 {
@@ -584,36 +587,35 @@
   fill: var(--clock-face);
 }
 
-/* Calendar */
+/* Calendar. All its rows are whole pixels too, or today's number would sit a little
+   high in its circle on some screens and a little low on others. */
 .w-calendar {
-  padding: calc(12 * var(--u)) calc(11 * var(--u)) calc(9 * var(--u));
-  display: flex;
-  flex-direction: column;
+  padding: round(12 * var(--u), var(--px)) calc(11 * var(--u)) 0;
 }
 .w-calendar h2 {
   padding-left: calc(4 * var(--u));
   color: #ff3b30;
   font-size: calc(11.5 * var(--u));
   font-weight: 700;
+  line-height: round(14.4 * var(--u), var(--px));
   text-transform: uppercase;
   letter-spacing: 0.01em;
 }
 .w-calendar-grid {
-  flex: 1;
-  margin-top: calc(3 * var(--u));
+  --day: round(15.5 * var(--u), var(--px));
+  margin-top: round(3 * var(--u), var(--px));
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  align-items: center;
+  grid-auto-rows: round(down, (100cqh - 38.4 * var(--u)) / var(--rows), var(--px));
   justify-items: center;
   font-size: calc(9.6 * var(--u));
   font-weight: 600;
-  line-height: 1;
+  line-height: var(--day);
 }
 .w-calendar-grid span {
-  display: grid;
-  place-items: center;
-  width: calc(15.5 * var(--u));
-  height: calc(15.5 * var(--u));
+  width: var(--day);
+  height: var(--day);
+  text-align: center;
 }
 .w-calendar-grid .head,
 .w-calendar-grid [data-weekend] {
@@ -813,8 +815,8 @@
   gap: calc(4 * var(--u));
 }
 .w-tips-dots i {
-  width: calc(5 * var(--u));
-  height: calc(5 * var(--u));
+  width: round(5 * var(--u), var(--px));
+  height: round(5 * var(--u), var(--px));
   border-radius: 50%;
   background: var(--color-text-muted);
   opacity: 0.4;

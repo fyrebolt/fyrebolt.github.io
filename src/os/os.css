@@ -71,8 +71,8 @@ body {
   position: absolute;
   top: calc(var(--bezel) / 2 - 4.4 * var(--u));
   left: 50%;
-  width: calc(7.4 * var(--u));
-  height: calc(7.4 * var(--u));
+  width: round(7.4 * var(--u), var(--px));
+  height: round(7.4 * var(--u), var(--px));
   margin: calc(-3.7 * var(--u));
   border-radius: 50%;
   background: radial-gradient(circle at 42% 38%, #38507e 0 12%, #17203a 30%, #0a0d16 62%, #14161c 100%);

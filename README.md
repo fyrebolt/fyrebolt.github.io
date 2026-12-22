@@ -992,8 +992,11 @@ The pieces are in [`src/os/`](src/os):
   it stopped, and whatever moves can be caught and thrown again on its way.
 - **[`layout.ts`](src/os/layout.ts)** is the sizes, measured off Apple's own
   screenshots. The unit is `u`, one of an iPad's points at whatever size the iPad is
-  being drawn, and CSS has it too: an icon is `calc(68 * var(--u))` from a laptop to a
-  wall. It also keeps clear of a real phone's or iPad's camera, corners and Home bar.
+  being drawn, and CSS has it too: the Dock is `calc(105 * var(--u))` tall from a laptop
+  to a wall. `--px` is one pixel of the display, for what has to be a whole number of
+  them: an icon is `round(68 * var(--u), var(--px))`, and a small circle that wasn't
+  would come out an oval. It also keeps clear of a real phone's or iPad's camera,
+  corners and Home bar.
 - **[`apps.ts`](src/os/apps.ts)** is what is installed,
   **[`places.ts`](src/os/places.ts)** what is worth finding inside, and
   **[`settings.ts`](src/os/settings.ts)** what the visitor has chosen.

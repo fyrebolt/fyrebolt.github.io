@@ -34,7 +34,7 @@ const HOME_TITLE = 'Hastin Chen';
 export default function OS() {
   const { expanded, wallpaper, brightness } = useSettings();
   const metrics = useDevice(expanded);
-  const { width, height, u, compact, mode, landscape, safe } = metrics;
+  const { width, height, u, px, compact, mode, landscape, safe } = metrics;
 
   const screen = useRef<HTMLDivElement>(null);
   const home = useRef<HTMLDivElement>(null);
@@ -46,8 +46,8 @@ export default function OS() {
   const clock = !(mode === 'bleed' && isTouchscreen());
   const status = clock ? Math.max(24, Math.round(32 * u)) : safe.top;
   const grid = useMemo(
-    () => homeGrid({ width, height, u, compact, status, safe }),
-    [width, height, u, compact, status, safe],
+    () => homeGrid({ width, height, u, compact, status, safe, px }),
+    [width, height, u, compact, status, safe, px],
   );
 
   useLayoutEffect(() => {
@@ -98,6 +98,7 @@ export default function OS() {
           '--sw': `${width}px`,
           '--sh': `${height}px`,
           '--u': `${u}px`,
+          '--px': `${px}px`,
           '--status': `${status}px`,
           '--safe-r': `${safe.right}px`,
           '--safe-b': `${safe.bottom}px`,

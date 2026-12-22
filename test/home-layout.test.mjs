@@ -126,3 +126,22 @@ test('a page break starts a page, but never leaves an empty one', () => {
   assert.deepEqual(pages.map((p) => p.map((x) => x.item)), [['a', 'b'], ['c']]);
   assert.deepEqual(flow([], one, 4, 4), [[]]);
 });
+
+test('everything lands on a whole pixel', () => {
+  const off = (n) => Math.abs(n - Math.round(n));
+  for (const px of [1, 0.8, 0.5, 1 / 3]) {
+    for (const [w, h] of WINDOWS) {
+      const m = deviceMetrics(w, h, { px });
+      const g = homeGrid({ width: m.width, height: m.height, u: m.u, compact: m.compact, status: 29, px });
+      const name = `${w}x${h} at ${(1 / px).toFixed(2)}x`;
+      const places = {
+        'the grid': [g.left, g.top],
+        'an icon': [(g.pitchX - g.icon) / 2, (g.pitchY - g.icon) / 2, g.icon],
+        'a widget': [g.insetX / 2, g.insetY / 2, 2 * g.pitchX - g.insetX, 2 * g.pitchY - g.insetY],
+      };
+      for (const [what, all] of Object.entries(places)) {
+        for (const n of all) assert.ok(off(n / px) < 1e-6, `${name}: ${what} is at ${n / px}`);
+      }
+    }
+  }
+});

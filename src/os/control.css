@@ -3,8 +3,8 @@
    from the top right corner. `--p` says how far down it has been pulled (see
    pull.ts); everything that depends on that is worked out here. */
 .control {
-  --c: calc(66 * var(--u));
-  --g: calc(10.5 * var(--u));
+  --c: round(66 * var(--u), var(--px));
+  --g: round(10.5 * var(--u), var(--px));
   position: absolute;
   inset: 0;
   z-index: 55;
@@ -123,9 +123,12 @@ button.cc-round:hover {
 /* Four switches in one block. */
 .cc-four {
   grid-area: span 2 / span 2;
-  padding: calc(13 * var(--u));
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(
+    2,
+    round(down, (2 * var(--c) + var(--g) - 38 * var(--u)) / 2, var(--px))
+  );
+  place-content: center;
   gap: calc(12 * var(--u));
   border-radius: calc(37 * var(--u));
 }
@@ -162,8 +165,8 @@ button.cc-round:hover {
   font-weight: 600;
 }
 .cc-paper button {
-  width: calc(26 * var(--u));
-  height: calc(26 * var(--u));
+  width: round(26 * var(--u), var(--px));
+  height: round(26 * var(--u), var(--px));
   padding: calc(4 * var(--u));
   border: 0;
   border-radius: 50%;
@@ -189,8 +192,8 @@ button.cc-round:hover {
   gap: calc(6 * var(--u));
 }
 .cc-paper b {
-  width: calc(5.5 * var(--u));
-  height: calc(5.5 * var(--u));
+  width: round(5.5 * var(--u), var(--px));
+  height: round(5.5 * var(--u), var(--px));
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.36);
 }
@@ -209,7 +212,7 @@ button.cc-round:hover {
 }
 .cc-pill .cc-round {
   flex: none;
-  width: calc(42 * var(--u));
+  width: round(42 * var(--u), var(--px));
 }
 
 /* ===== Brightness and volume ===== */
@@ -324,9 +327,13 @@ button.cc-round:hover {
 /* ===== On a phone it has the screen to itself ===== */
 .screen[data-compact] .control {
   --g: 14px;
-  --c: min(
-    calc((min(var(--sw), 420px) - 54px - 3 * var(--g)) / 4),
-    calc((var(--sh) - var(--status) - 62px - 4 * var(--g)) / 5)
+  --c: round(
+    down,
+    min(
+      (min(var(--sw), 420px) - 54px - 3 * var(--g)) / 4,
+      (var(--sh) - var(--status) - 62px - 4 * var(--g)) / 5
+    ),
+    var(--px)
   );
   --u: calc(var(--c) / 66);
 }
