@@ -93,12 +93,21 @@ export interface PanSummary {
 export type PanOutcome = 'home' | 'switcher' | 'cancel' | 'previous' | 'next';
 
 /**
+ * How far up a drag was going to end, had nobody let go of it. Being thrown up
+ * means something of its own. Coming back down counts for as far as it would have
+ * coasted: that is what tells putting it back from a hand that sinks as it stops.
+ */
+export function heading(up: number, vUp: number): number {
+  return up + Math.min(0, project(vUp, 0.998));
+}
+
+/**
  * What a drag on the Home indicator was asking for.
  *
- *   sideways, low down        → the neighbouring app
- *   up, still moving          → home
- *   up, then stopped          → the app switcher
- *   hardly moved, or put back → nothing
+ *   sideways, low down  → the neighbouring app
+ *   thrown up           → home
+ *   anything else       → the nearest to where it was heading: the app itself, the
+ *                         app switcher above it, or home, once it is nearly at the top
  */
 export function resolvePan({ dx, up, vx, vUp, width, height }: PanSummary): PanOutcome {
   if (up < height * 0.14 && vUp < 500) {
@@ -111,9 +120,9 @@ export function resolvePan({ dx, up, vx, vUp, width, height }: PanSummary): PanO
       return dx > 0 ? 'previous' : 'next';
     }
   }
-  if (vUp < -160) return 'cancel';
   if (vUp > 380 && up + project(vUp) > height * 0.16) return 'home';
-  if (up > height * 0.62) return 'home';
-  if (up > height * 0.13) return 'switcher';
+  const end = heading(up, vUp);
+  if (end > height * 0.62) return 'home';
+  if (end > height * 0.13) return 'switcher';
   return 'cancel';
 }
