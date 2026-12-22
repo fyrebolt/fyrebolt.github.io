@@ -49,7 +49,12 @@ export default function AppWindow({ id }: { id: string }) {
 
   if (!app) return null;
   return (
-    <section ref={root} className="win" aria-label={app.label} data-app={id}>
+    <section
+      ref={root}
+      className={app.statusBar === 'light' ? 'win always-dark' : 'win'}
+      aria-label={app.label}
+      data-app={id}
+    >
       <div ref={frame} className="win-frame" style={{ background: app.background }}>
         <div
           ref={content}

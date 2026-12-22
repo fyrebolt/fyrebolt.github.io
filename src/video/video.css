@@ -1,3 +1,35 @@
+/* ===== Camera =====
+   Always dark, as anything for judging pictures by is, with one colour in it that
+   means "this one": yellow, as it is in Photos and Camera. The things that go on
+   the timeline have a colour each as well, kept to the timeline and their icons. */
+
+.win[data-app='camera'] {
+  --color-accent: #ffd60a;
+  --color-accent-strong: #ffe15a;
+  --color-accent-soft: rgba(255, 214, 10, 0.17);
+  --color-focus: rgba(255, 214, 10, 0.75);
+  --panel: #161618;
+  --card: #232326;
+}
+.win[data-app='camera'] :is(.ios-btn-primary, .ios-btn-primary:hover:not(:disabled)):not([data-danger]) {
+  color: #1c1c1e;
+}
+.win[data-app='camera'] [data-tint='text'] {
+  --tint: #8e8cff;
+}
+.win[data-app='camera'] [data-tint='media'] {
+  --tint: #4aa3ff;
+}
+.win[data-app='camera'] [data-tint='audio'] {
+  --tint: #34c971;
+}
+.win[data-app='camera'] [data-tint='motion'] {
+  --tint: #ff9f40;
+}
+.win[data-app='camera'] [data-tint='draw'] {
+  --tint: #ff6b9a;
+}
+
 /* ===== The window =====
    The picture, with the timeline under it and the settings down the side. The two
    panels stand off the edges, which leaves the Home indicator a strip of its own. */

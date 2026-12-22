@@ -7,6 +7,8 @@
 // owns the mutations; this panel only computes matches and calls back.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Glyph from '../../ios/Glyph';
+import { useAppActive } from '../../os/hooks';
 import { findCaptionMatches } from './search';
 import type { CaptionText } from './search';
 
@@ -55,8 +57,10 @@ export default function FindReplace({ captions, onReveal, onReplaceOne, onReplac
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [curKey]);
 
-  // Esc closes the panel (capture, so it wins over full-screen's Esc handler).
+  // Esc closes the panel (capture, so it wins over the editor's own use of it).
+  const frontmost = useAppActive();
   useEffect(() => {
+    if (!frontmost) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -66,7 +70,7 @@ export default function FindReplace({ captions, onReveal, onReplaceOne, onReplac
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onClose]);
+  }, [frontmost, onClose]);
 
   const go = (dir: 1 | -1) => {
     if (matches.length === 0) return;
@@ -85,104 +89,76 @@ export default function FindReplace({ captions, onReveal, onReplaceOne, onReplac
   const doReplaceAll = () => {
     if (!search) return;
     const n = onReplaceAll(search, replacement, caseSensitive);
-    setNote(n > 0 ? `Replaced ${n} occurrence${n === 1 ? '' : 's'}.` : 'No matches to replace.');
+    setNote(n > 0 ? `Replaced ${n}` : 'Nothing to replace');
   };
 
   const total = matches.length;
   const position = total > 0 ? Math.min(active, total - 1) + 1 : 0;
 
+  const count = note || (search ? (total > 0 ? `${position} of ${total}` : 'Not found') : '');
+
   return (
-    <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[65] w-[min(92vw,420px)]">
-      <div className="glass-card p-3 shadow-xl">
-        <div className="flex items-center justify-between mb-2">
-          <div className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-secondary)] flex items-center gap-1.5">
-            <span aria-hidden>🔎</span> Find &amp; replace
-          </div>
-          <button
-            onClick={onClose}
-            aria-label="Close find and replace"
-            className="text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] text-base leading-none px-1"
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* Find row */}
-        <div className="flex items-center gap-2 mb-2">
-          <input
-            ref={searchRef}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                go(e.shiftKey ? -1 : 1);
-              }
-            }}
-            placeholder="Find in captions"
-            className="flex-1 px-2.5 py-1.5 rounded-md bg-[var(--color-bg-elevated)] border border-[var(--color-glass-border)] text-sm"
-          />
-          <span className="text-[11px] tabular-nums text-[var(--color-text-muted)] w-14 text-center">
-            {search ? `${position}/${total}` : '—'}
-          </span>
-          <button
-            onClick={() => go(-1)}
-            disabled={total === 0}
-            title="Previous match (Shift+Enter)"
-            aria-label="Previous match"
-            className="px-2 py-1.5 rounded-md bg-[var(--color-bg-elevated)] hover:bg-[var(--color-bg-surface)] disabled:opacity-40 text-sm"
-          >
-            ↑
-          </button>
-          <button
-            onClick={() => go(1)}
-            disabled={total === 0}
-            title="Next match (Enter)"
-            aria-label="Next match"
-            className="px-2 py-1.5 rounded-md bg-[var(--color-bg-elevated)] hover:bg-[var(--color-bg-surface)] disabled:opacity-40 text-sm"
-          >
-            ↓
-          </button>
-        </div>
-
-        {/* Replace row */}
-        <div className="flex items-center gap-2 mb-2">
-          <input
-            value={replacement}
-            onChange={(e) => setReplacement(e.target.value)}
-            placeholder="Replace with"
-            className="flex-1 px-2.5 py-1.5 rounded-md bg-[var(--color-bg-elevated)] border border-[var(--color-glass-border)] text-sm"
-          />
-          <button
-            onClick={doReplaceOne}
-            disabled={total === 0}
-            className="px-2.5 py-1.5 rounded-md bg-[var(--color-bg-elevated)] hover:bg-[var(--color-bg-surface)] disabled:opacity-40 text-xs font-medium whitespace-nowrap"
-          >
-            Replace
-          </button>
-          <button
-            onClick={doReplaceAll}
-            disabled={total === 0}
-            className="px-2.5 py-1.5 rounded-md bg-[var(--color-primary-green)] text-black disabled:opacity-40 text-xs font-semibold whitespace-nowrap"
-          >
-            All
-          </button>
-        </div>
-
-        <div className="flex items-center justify-between">
-          <label className="flex items-center gap-1.5 text-[11px] text-[var(--color-text-secondary)] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={caseSensitive}
-              onChange={(e) => setCaseSensitive(e.target.checked)}
-              className="accent-[var(--color-primary-green)]"
-            />
-            Match case
-          </label>
-          <span className="text-[11px] text-[var(--color-text-muted)]">
-            {note || (search && total === 0 ? 'No matches' : '')}
-          </span>
-        </div>
+    <div className="cam-find" role="search" aria-label="Find and replace">
+      <div className="ios-search">
+        <Glyph name="search" size={16} weight={2.2} />
+        <input
+          ref={searchRef}
+          value={search}
+          placeholder="Find in captions"
+          aria-label="Find in captions"
+          spellCheck={false}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setNote('');
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              go(e.shiftKey ? -1 : 1);
+            }
+          }}
+        />
+        <small role="status">{count}</small>
+      </div>
+      <div className="cam-find-side">
+        <button className="cam-tool" title="Previous" disabled={total === 0} onClick={() => go(-1)}>
+          <Glyph name="chevron-left" size={19} weight={2.3} />
+        </button>
+        <button className="cam-tool" title="Next" disabled={total === 0} onClick={() => go(1)}>
+          <Glyph name="chevron-right" size={19} weight={2.3} />
+        </button>
+        <button className="cam-tool" title="Close" onClick={onClose}>
+          <Glyph name="x" size={18} weight={2.3} />
+        </button>
+      </div>
+      <div className="ios-search">
+        <Glyph name="pencil" size={15} weight={2.2} />
+        <input
+          value={replacement}
+          placeholder="Replace with"
+          aria-label="Replace with"
+          spellCheck={false}
+          onChange={(e) => setReplacement(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') doReplaceOne();
+          }}
+        />
+        <button
+          className="cam-case"
+          title="Match case"
+          aria-pressed={caseSensitive}
+          onClick={() => setCaseSensitive((v) => !v)}
+        >
+          Aa
+        </button>
+      </div>
+      <div className="cam-find-side">
+        <button className="ios-btn" disabled={total === 0} onClick={doReplaceOne}>
+          Replace
+        </button>
+        <button className="ios-btn" disabled={total === 0} onClick={doReplaceAll}>
+          All
+        </button>
       </div>
     </div>
   );
