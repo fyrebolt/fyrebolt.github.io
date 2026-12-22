@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import { startFetchingAhead } from './os/ahead.ts'
 import { measureDevice } from './os/device.ts'
 import OS from './os/OS.tsx'
 import { startSettings } from './os/settings.ts'
@@ -18,3 +19,5 @@ createRoot(document.getElementById('root')!).render(
     <OS />
   </StrictMode>,
 )
+
+startFetchingAhead()

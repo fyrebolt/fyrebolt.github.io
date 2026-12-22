@@ -95,6 +95,14 @@ export class Spring {
     return this.value === this.target && this.velocity === 0;
   }
 
+  /** As good as there. The rest of the way takes a while, and can't be seen. */
+  get near(): boolean {
+    const { epsilon } = this;
+    return (
+      Math.abs(this.value - this.target) < epsilon * 6 && Math.abs(this.velocity) < epsilon * 72
+    );
+  }
+
   /**
    * Advance by `dt` seconds.
    *

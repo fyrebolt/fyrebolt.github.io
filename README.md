@@ -997,6 +997,9 @@ The pieces are in [`src/os/`](src/os):
   them: an icon is `round(68 * var(--u), var(--px))`, and a small circle that wasn't
   would come out an oval. It also keeps clear of a real phone's or iPad's camera,
   corners and Home bar.
+- **[`ahead.ts`](src/os/ahead.ts)** fetches the apps before they are wanted, one at a
+  time while nothing is moving, so that a tap opens the app and not an empty window. It
+  leaves anyone saving data alone.
 - **[`apps.ts`](src/os/apps.ts)** is what is installed,
   **[`places.ts`](src/os/places.ts)** what is worth finding inside, and
   **[`settings.ts`](src/os/settings.ts)** what the visitor has chosen.
@@ -1017,8 +1020,9 @@ A test fails if an app is missing any of these. Three things to know once it run
 - **It is never unmounted for being in the background.** Anything that listens to
   `window`, runs a loop or makes a sound has to ask
   [`useAppActive()`](src/os/hooks.ts) whether it is in front.
-- **It shares a document with every other app.** Class names need a prefix, and sheets
-  and menus go to `useApp().overlay` so that they stay inside the app's own window.
+- **It shares a document with every other app.** Class names need a prefix (a test fails
+  if two apps style the same one), and sheets and menus go to `useApp().overlay` so that
+  they stay inside the app's own window.
 - **Its window isn't the browser's.** Size things with container units (`cqw`, `cqh`)
   and `@container app`, never `vw` or `@media (width)`.
 
@@ -1070,6 +1074,9 @@ that way, and nothing on the screen is there for decoration.
   `backdrop-filter` without its `-webkit-` twin: given both, it throws away the one
   Chrome and Firefox read. And never put `transform` in the same rule as `translate`,
   `scale` or `rotate`: it throws those away too. A test looks out for both.
+- **A page nobody is touching does nothing.** What moves by itself, like the clock's
+  second hand, is a CSS or Web Animation of `transform` or `opacity`, which costs the
+  page no work at all. A loop that draws has to stop when there is nothing new to draw.
 - **Everything holds still for people who ask it to.** One rule at the end of
   `src/index.css` sees to every CSS transition and animation. Anything moved by a script
   has to ask [`reducedMotion()`](src/os/settings.ts) itself.
