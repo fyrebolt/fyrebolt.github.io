@@ -1,152 +1,199 @@
-import { useState } from 'react';
+import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { Button } from '../ios';
 import AppShell from '../ios/AppShell';
-import { Button, Squircle } from '../ios';
-import { BIO, SKILLS, POSTS, FORMSPREE_ENDPOINT } from './data';
+import Glyph from '../ios/Glyph';
+import AppArt from '../os/AppArt';
+import { reducedMotion } from '../os/settings';
+import { BIO, FORMSPREE_ENDPOINT, POSTS, SKILLS, type Post } from './data';
 import './about.css';
 
-type SendState = 'idle' | 'sending' | 'success' | 'error';
-
 export default function AboutApp() {
+  const contact = useRef<HTMLElement>(null);
+  const write = () => {
+    contact.current?.scrollIntoView({
+      behavior: reducedMotion() ? 'auto' : 'smooth',
+      block: 'start',
+    });
+    contact.current?.querySelector('input')?.focus({ preventScroll: true });
+  };
+
   return (
-    <AppShell title="About Me" maxWidth={720}>
-      <ProfileHeader />
-
-      <Section title="About">
-        <div className="ios-card about-card">
-          {BIO.map((p, i) => (
-            <p key={i} className="about-bio">{p}</p>
-          ))}
-        </div>
-      </Section>
-
-      <Section title="Skills">
-        <div className="about-chips">
-          {SKILLS.map((s) => (
-            <span key={s} className="about-chip">{s}</span>
-          ))}
-        </div>
-      </Section>
-
-      <Section title="Résumé">
-        <a className="ios-card about-link-row" href="/printer/">
-          <span className="about-link-icon" style={{ background: 'linear-gradient(160deg,#30d0c6,#0a9d9f)' }}>🖨️</span>
-          <span className="about-link-text">
-            <span className="about-link-title">View my résumé</span>
-            <span className="about-link-sub">Opens in the Printer app</span>
+    <AppShell title="Hastin Chen" large={false} titleAfter={170} maxWidth={980}>
+      <div className="about">
+        <header className="about-card-who">
+          <span className="about-avatar" aria-hidden>
+            HC
           </span>
-          <Chevron />
-        </a>
-      </Section>
-
-      <Section title="Writing">
-        <Squircle radius={22} className="ios-card about-posts">
-          {POSTS.map((post, i) => (
-            <a
-              key={post.id}
-              className="about-post"
-              href={post.url}
-              style={{ borderTop: i === 0 ? 'none' : undefined }}
-            >
-              <div className="about-post-head">
-                <span className="about-post-title">{post.title}</span>
-                <span className="about-post-date">{post.date}</span>
-              </div>
-              <p className="about-post-excerpt">{post.excerpt}</p>
-              <div className="about-post-tags">
-                {post.tags.map((t) => (
-                  <span key={t} className="about-tag">{t}</span>
-                ))}
-              </div>
+          <h1>Hastin Chen</h1>
+          <p>Aspiring Software Developer</p>
+          <nav className="about-actions" aria-label="Shortcuts">
+            <a href="/printer/">
+              <Glyph name="file-text" size={21} weight={1.9} />
+              Résumé
             </a>
-          ))}
-        </Squircle>
-      </Section>
+            <a href="https://github.com/fyrebolt" target="_blank" rel="noopener noreferrer">
+              <GitHubMark />
+              GitHub
+            </a>
+            <button onClick={write}>
+              <Glyph name="message-square" size={21} weight={1.9} />
+              Message
+            </button>
+          </nav>
+        </header>
 
-      <Section title="Get in touch">
-        <ContactForm />
-      </Section>
+        <div className="about-groups">
+          <Group title="About">
+            {BIO.map((p) => (
+              <p key={p} className="about-bio">
+                {p}
+              </p>
+            ))}
+          </Group>
+
+          <Group title="Skills">
+            <ul className="about-skills">
+              {SKILLS.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ul>
+          </Group>
+
+          <Group title="Résumé" flush>
+            <a className="about-row" href="/printer/">
+              <span className="about-row-icon">
+                <AppArt id="printer" />
+              </span>
+              <span className="about-row-text">
+                <b>View My Résumé</b>
+                <small>Opens in Printer</small>
+              </span>
+              <Glyph name="chevron-right" className="about-chevron" />
+            </a>
+          </Group>
+
+          <Group title="Writing" flush>
+            {POSTS.map((post) => (
+              <PostRow key={post.id} post={post} />
+            ))}
+          </Group>
+
+          <Group title="Get in Touch" ref={contact}>
+            <ContactForm />
+          </Group>
+        </div>
+      </div>
     </AppShell>
   );
 }
 
-function ProfileHeader() {
+function Group({
+  title,
+  flush = false,
+  ref,
+  children,
+}: {
+  title: string;
+  /** Rows that run edge to edge, rather than a padded card. */
+  flush?: boolean;
+  ref?: React.Ref<HTMLElement>;
+  children: ReactNode;
+}) {
   return (
-    <header className="about-profile">
-      <Squircle radius={Infinity} className="about-avatar">
-        <span aria-hidden>HC</span>
-      </Squircle>
-      <div className="about-profile-text">
-        <h1>Hastin Chen</h1>
-        <p>Aspiring Software Developer</p>
+    <section className="about-group" ref={ref}>
+      <h2>{title}</h2>
+      <div className="ios-card" data-flush={flush || undefined}>
+        {children}
       </div>
-    </header>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="about-section">
-      <h2 className="about-section-title">{title}</h2>
-      {children}
     </section>
   );
 }
 
-function Chevron() {
+function PostRow({ post }: { post: Post }) {
+  const { title, date, excerpt, tags, url } = post;
+  const body = (
+    <span className="about-row-text">
+      <b>{title}</b>
+      <span>{excerpt}</span>
+      <small>{[date, ...tags].join(' · ')}</small>
+    </span>
+  );
+  // Not published anywhere yet: nothing to open, so nothing that looks as if it would.
+  if (!url || url === '#') return <div className="about-row">{body}</div>;
   return (
-    <svg className="about-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    <a className="about-row" href={url} target="_blank" rel="noopener noreferrer">
+      {body}
+      <Glyph name="chevron-right" className="about-chevron" />
+    </a>
+  );
+}
+
+function GitHubMark() {
+  return (
+    <svg width="21" height="21" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
     </svg>
   );
 }
 
+type SendState = 'idle' | 'sending' | 'sent' | 'failed';
+const BLANK = { name: '', email: '', message: '' };
+
 function ContactForm() {
-  const [form, setForm] = useState({ name: '', email: '', message: '' });
+  const [form, setForm] = useState(BLANK);
   const [state, setState] = useState<SendState>('idle');
 
-  const onSubmit = async (e: React.FormEvent) => {
+  const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setState('sending');
+    let ok = false;
     try {
       const res = await fetch(FORMSPREE_ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       });
-      if (res.ok) {
-        setState('success');
-        setForm({ name: '', email: '', message: '' });
-        setTimeout(() => setState('idle'), 5000);
-      } else {
-        setState('error');
-        setTimeout(() => setState('idle'), 5000);
-      }
+      ok = res.ok;
     } catch {
-      setState('error');
-      setTimeout(() => setState('idle'), 5000);
+      /* offline, or blocked: the same thing to whoever wrote the message */
     }
+    if (ok) setForm(BLANK);
+    setState(ok ? 'sent' : 'failed');
+    setTimeout(() => setState('idle'), 5000);
   };
 
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-    setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set =
+    (k: keyof typeof form) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
-    <form className="ios-card about-form" onSubmit={onSubmit}>
-      <label className="ios-field-label" htmlFor="c-name">Name</label>
-      <input id="c-name" className="ios-input" value={form.name} onChange={set('name')} required placeholder="Your name" />
-
-      <label className="ios-field-label" htmlFor="c-email">Email</label>
-      <input id="c-email" type="email" className="ios-input" value={form.email} onChange={set('email')} required placeholder="you@example.com" />
-
-      <label className="ios-field-label" htmlFor="c-msg">Message</label>
-      <textarea id="c-msg" className="ios-input about-textarea" rows={4} value={form.message} onChange={set('message')} required placeholder="Say hello…" />
-
-      <div className="about-form-actions">
+    <form className="about-form" onSubmit={onSubmit}>
+      <label>
+        <span>Name</span>
+        <input value={form.name} onChange={set('name')} required autoComplete="name" />
+      </label>
+      <label>
+        <span>Email</span>
+        <input
+          type="email"
+          value={form.email}
+          onChange={set('email')}
+          required
+          autoComplete="email"
+        />
+      </label>
+      <label>
+        <span>Message</span>
+        <textarea rows={4} value={form.message} onChange={set('message')} required />
+      </label>
+      <div className="about-send">
+        <span role="status" data-bad={state === 'failed' || undefined}>
+          {state === 'failed' && 'That didn’t go through. Please try again.'}
+          {state === 'sent' && 'Thanks! I’ll get back to you soon.'}
+        </span>
         <Button type="submit" variant="primary" disabled={state === 'sending'}>
-          {state === 'sending' ? 'Sending…' : state === 'success' ? '✓ Sent!' : 'Send Message'}
+          {state === 'sending' ? 'Sending…' : 'Send'}
         </Button>
-        {state === 'error' && <span className="about-form-msg err">Something went wrong. Try again.</span>}
-        {state === 'success' && <span className="about-form-msg ok">Thanks! I'll get back to you soon.</span>}
       </div>
     </form>
   );
