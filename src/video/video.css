@@ -1,3 +1,68 @@
+/* The Add menu: everything there is, at once. */
+.menu:has(> .cam-add) {
+  max-width: calc(100% - 20px);
+}
+.cam-add {
+  width: 480px;
+  max-width: 100%;
+  padding: 3px 5px 5px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  row-gap: 8px;
+}
+.cam-add > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+}
+.cam-add > div:has(> :nth-child(6)) {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+@container app (max-width: 560px) {
+  .cam-add {
+    width: 300px;
+    grid-template-columns: 1fr;
+  }
+  .cam-add > div:is(:has(> *), :has(> :nth-child(6))) {
+    grid-column: auto;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.cam-add h3 {
+  grid-column: 1 / -1;
+  padding: 4px 7px 2px;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.cam-add .menu-item {
+  position: relative;
+  min-height: 70px;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 8px 2px 6px;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+}
+.cam-add .menu-item > span {
+  flex: none;
+}
+.cam-add .menu-item > svg {
+  width: 38px;
+  height: 38px;
+  padding: 9.5px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tint, #b4b4bb) 22%, transparent);
+  color: var(--tint, #e4e4e8);
+}
+.cam-add .menu-item small {
+  margin-top: -5px;
+  font-size: 11px;
+}
+
 /* What is selected, and the handles on it. */
 .cam-pick {
   position: absolute;
@@ -679,6 +744,87 @@
   font-size: 12.5px;
 }
 
+/* ===== Exporting ===== */
+.cam-export {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  padding: 18px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  text-align: center;
+  animation: fade-in 0.25s ease both;
+}
+.cam-export h2 {
+  display: flex;
+  gap: 9px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+.cam-export output {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.cam-export p {
+  max-width: 44ch;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.cam-export .ios-btn:not(.ios-btn-primary) {
+  color: var(--color-text-primary);
+}
+.cam-export-buttons {
+  display: flex;
+  gap: 9px;
+  margin-top: 4px;
+}
+.cam-progress {
+  width: min(360px, 100%);
+  height: 6px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--color-fill-strong);
+}
+.cam-progress > i {
+  height: 100%;
+  display: block;
+  border-radius: 9px;
+  background: var(--color-accent);
+  transition: width 0.25s linear;
+}
+.cam-progress[data-waiting] > i {
+  animation: cam-wait 1.1s ease-in-out infinite alternate;
+}
+@keyframes cam-wait {
+  from {
+    opacity: 0.35;
+  }
+}
+.cam-tick {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-primary-green);
+  color: #06260f;
+  animation: cam-pop 0.5s var(--ease-pop);
+}
+@keyframes cam-pop {
+  from {
+    scale: 0.3;
+  }
+}
+
 /* ===== The settings ===== */
 .cam-side {
   grid-area: 2 / 2 / 4 / 3;
@@ -1265,4 +1411,230 @@
 }
 .cam-pad canvas:active + p {
   display: none;
+}
+
+/* ===== Before there is anything ===== */
+.cam-start {
+  position: absolute;
+  inset: calc(var(--status) + 50px) 0 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 0 20px;
+  animation: fade-in 0.35s ease both;
+}
+.cam-start-stage {
+  --s: clamp(180px, 46cqh, 340px);
+  height: calc(var(--s) * 1.16);
+  max-height: 60cqh;
+  display: grid;
+  place-items: center;
+  margin-bottom: 8px;
+}
+.cam-start-frame {
+  width: calc(var(--s) * var(--w));
+  height: calc(var(--s) * var(--h));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  padding: 12px;
+  border: 0;
+  border-radius: 26px;
+  background: #1a1a1c;
+  color: var(--color-text-primary);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  transition:
+    width 0.5s var(--ease-spring),
+    height 0.5s var(--ease-spring),
+    background-color 0.2s ease;
+}
+.cam-start-frame:hover {
+  background: #222225;
+}
+.cam-start-frame > i {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: #1c1c1e;
+  transition: scale 0.45s var(--ease-pop);
+}
+.cam-start-frame:hover > i {
+  scale: 1.06;
+}
+.cam-start-frame:active > i {
+  scale: 0.94;
+}
+.cam-start .ios-segmented {
+  width: min(330px, 100%);
+}
+.cam-start .ios-segmented button {
+  padding: 0 4px;
+}
+.cam-start p {
+  margin-top: -5px;
+  color: var(--color-text-muted);
+  font-size: 13.5px;
+}
+.cam-start-more {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 3px;
+}
+
+/* ===== The library, the shortcuts, find and replace ===== */
+.cam-library {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 14px 12px;
+}
+.cam-library :is(.cam-new, figure > button) {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  display: grid;
+  place-content: center;
+  place-items: center;
+  gap: 8px;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--color-sheet-group);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.cam-library :is(.cam-new, figure > button):hover {
+  filter: brightness(1.12);
+}
+.cam-new {
+  color: var(--color-accent) !important;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cam-library img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cam-library figcaption {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding-left: 5px;
+  font-size: 13px;
+}
+.cam-library figcaption > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cam-library figcaption .ios-input {
+  padding: 4px 8px;
+  font-size: 13px;
+}
+.cam-more {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.cam-more:hover {
+  background: var(--color-fill);
+}
+.cam-library + .cam-note {
+  margin: 16px 4px 0;
+  font-size: 14px;
+}
+
+.cam-shortcut {
+  justify-content: space-between;
+  min-height: 44px;
+  padding-block: 7px;
+  font-size: 15px;
+}
+.cam-shortcut > :last-child {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+.cam-shortcut kbd {
+  min-width: 26px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: var(--color-fill);
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: center;
+}
+
+.cam-find {
+  position: absolute;
+  top: calc(var(--status) + 52px);
+  left: 14px;
+  z-index: 35;
+  width: min(400px, calc(100% - 28px));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 11px;
+  border-radius: 28px;
+  background: rgba(38, 38, 40, 0.86);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(24px);
+  box-shadow: var(--shadow-3);
+  animation: fade-in 0.2s ease both;
+}
+.cam-find .ios-search small {
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cam-find .ios-search input {
+  font-size: 15px;
+}
+.cam-find .cam-case {
+  width: auto;
+  height: 26px;
+  padding: 0 8px;
+  margin-right: -6px;
+  border-radius: 99px;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.cam-find .cam-case[aria-pressed='true'] {
+  background: var(--color-accent);
+  color: #1c1c1e;
+}
+.cam-find-side {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.cam-find-side .ios-btn {
+  padding: 0 13px;
+  color: var(--color-text-primary);
+  font-size: 14px;
 }
