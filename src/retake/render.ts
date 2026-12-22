@@ -24,71 +24,56 @@ interface Camera {
   oy: number;
 }
 
-interface Bounds { x0: number; y0: number; x1: number; y1: number }
-
 /**
- * The part of the grid worth showing.
+ * The part of a level the shot is composed around: from just above the highest
+ * thing in it down to the ground, which is the first row with no gaps in it.
  *
- * Levels are authored on a generous grid so there is always sky to jump into,
- * but framing the whole grid puts the action in a strip along the bottom with
- * two thirds of the stage empty. So the shot is composed on the cells that
- * actually exist, plus enough headroom above the highest one to follow a jump
- * — which is the only reason the empty rows were there in the first place.
+ * Levels are authored on a generous grid so there is always sky to jump into.
+ * Everything below the ground line is just ground, and runs on off the bottom
+ * of the screen.
  */
 const HEADROOM = 3.4;
-const boundsCache = new WeakMap<Level, Bounds>();
+const shotCache = new WeakMap<Level, { top: number; ground: number }>();
 
-function contentBounds(level: Level): Bounds {
-  const cached = boundsCache.get(level);
+function shotOf(level: Level) {
+  const cached = shotCache.get(level);
   if (cached) return cached;
-
-  let x0 = level.w, y0 = level.h, x1 = 0, y1 = 0;
-  for (let y = 0; y < level.h; y++) {
-    for (let x = 0; x < level.w; x++) {
-      if (cellAt(level, x, y) === Cell.Empty) continue;
-      if (x < x0) x0 = x;
-      if (y < y0) y0 = y;
-      if (x > x1) x1 = x;
-      if (y > y1) y1 = y;
-    }
+  let top = level.h;
+  let ground = level.h;
+  for (let y = level.h - 1; y >= 0; y--) {
+    let empty = 0;
+    for (let x = 0; x < level.w; x++) if (cellAt(level, x, y) === Cell.Empty) empty++;
+    if (empty < level.w) top = y;
+    if (empty === 0 && ground === y + 1) ground = y;
   }
-  // A level with nothing in it would invert; fall back to the whole grid.
-  if (x0 > x1 || y0 > y1) {
-    x0 = 0; y0 = 0; x1 = level.w - 1; y1 = level.h - 1;
-  }
-  const b: Bounds = {
-    x0: x0 - 0.5,
-    y0: Math.max(-1, y0 - HEADROOM),
-    x1: x1 + 1.5,
-    y1: y1 + 1.5,
-  };
-  boundsCache.set(level, b);
-  return b;
-}
-
-/**
- * The shape of the composed shot, so the page can give the stage exactly that
- * aspect. Letterboxing a wide shot into a fixed box was leaving a third of the
- * stage as dead black; matching the box to the shot means every level fills it.
- */
-export function shotAspect(level: Level): number {
-  const b = contentBounds(level);
-  return clamp((b.x1 - b.x0) / (b.y1 - b.y0), 1.9, 4.0);
+  const shot = { top: Math.max(-1, top - HEADROOM), ground };
+  shotCache.set(level, shot);
+  return shot;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-/** Fit the composed shot into the canvas, centred. */
-function cameraFor(level: Level, view: View): Camera {
-  const b = contentBounds(level);
-  const bw = b.x1 - b.x0;
-  const bh = b.y1 - b.y0;
-  const scale = Math.min(view.w / bw, view.h / bh);
-  return {
-    scale,
-    ox: (view.w - bw * scale) / 2 - b.x0 * scale,
-    oy: (view.h - bh * scale) / 2 - b.y0 * scale,
-  };
+/** Where on the screen the ground line sits, as a fraction of its height. */
+const GROUND_AT = 0.7;
+/** The smallest a tile is drawn, in px. Any smaller and the camera follows instead. */
+const MIN_TILE = 23;
+
+/**
+ * Fit the whole width of the level if there is room to see it, otherwise stay
+ * close and pan along with the performer.
+ */
+function cameraFor(state: SimState, view: View): Camera {
+  const { level, body } = state;
+  const { top, ground } = shotOf(level);
+  const groundY = view.h * GROUND_AT;
+  const wide = Math.max(MIN_TILE, view.w / (level.w + 1));
+  const scale = Math.min(wide, groundY / (ground - top));
+  const span = view.w / scale;
+  const left =
+    span >= level.w
+      ? (level.w - span) / 2
+      : clamp(body.x + PLAYER_W / 2 - span / 2, -0.5, level.w + 0.5 - span);
+  return { scale, ox: -left * scale, oy: groundY - ground * scale };
 }
 
 const PALETTE = {
@@ -96,6 +81,8 @@ const PALETTE = {
   floorTop: '#3a3f52',
   floorBody: '#22263a',
   floorEdge: '#4d5470',
+  floorDeep: '#11131f',
+  pit: '#0c0e18',
   spike: '#ff4d6d',
   mark: '#ffd60a',
   player: '#fff6e8',
@@ -105,15 +92,15 @@ const PALETTE = {
 
 export function draw(ctx: CanvasRenderingContext2D, state: SimState, view: View): void {
   const { level } = state;
-  const cam = cameraFor(level, view);
+  const cam = cameraFor(state, view);
 
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   ctx.clearRect(0, 0, view.w, view.h);
 
   // Stage backdrop
   const bg = ctx.createLinearGradient(0, 0, 0, view.h);
-  bg.addColorStop(0, '#10131f');
-  bg.addColorStop(1, PALETTE.sky);
+  bg.addColorStop(0, PALETTE.sky);
+  bg.addColorStop(GROUND_AT, '#1a1f33');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, view.w, view.h);
 
@@ -122,7 +109,8 @@ export function draw(ctx: CanvasRenderingContext2D, state: SimState, view: View)
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
-  drawKeyLight(ctx, state, level);
+  drawKeyLight(ctx, state);
+  drawGround(ctx, level, cam, view);
   drawTerrain(ctx, level);
   drawGhosts(ctx, state);
   drawPerformer(ctx, state);
@@ -134,44 +122,97 @@ export function draw(ctx: CanvasRenderingContext2D, state: SimState, view: View)
     view.w / 2, view.h / 2, Math.max(view.w, view.h) * 0.75,
   );
   vig.addColorStop(0, 'rgba(0,0,0,0)');
-  vig.addColorStop(1, 'rgba(0,0,0,0.55)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.42)');
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, view.w, view.h);
 }
 
 /** A soft pool of light following the performer, so the eye knows who to watch. */
-function drawKeyLight(ctx: CanvasRenderingContext2D, state: SimState, level: Level): void {
+function drawKeyLight(ctx: CanvasRenderingContext2D, state: SimState): void {
   const cx = state.body.x + PLAYER_W / 2;
   const cy = state.body.y + PLAYER_H / 2;
-  const g = ctx.createRadialGradient(cx, cy, 0.5, cx, cy, 9);
-  g.addColorStop(0, 'rgba(255, 236, 200, 0.16)');
+  const reach = 9;
+  const g = ctx.createRadialGradient(cx, cy, 0.5, cx, cy, reach);
+  g.addColorStop(0, 'rgba(255, 236, 200, 0.17)');
   g.addColorStop(1, 'rgba(255, 236, 200, 0)');
   ctx.fillStyle = g;
-  ctx.fillRect(-2, -HEADROOM - 2, level.w + 4, level.h + 4);
+  ctx.fillRect(cx - reach, cy - reach, reach * 2, reach * 2);
+}
+
+/** The ground past the edges of the level: out to the sides and off the bottom. */
+function drawGround(ctx: CanvasRenderingContext2D, level: Level, cam: Camera, view: View): void {
+  const { ground } = shotOf(level);
+  const left = -cam.ox / cam.scale;
+  const right = left + view.w / cam.scale;
+  const bottom = (view.h - cam.oy) / cam.scale;
+  const body = ctx.createLinearGradient(0, ground, 0, bottom);
+  body.addColorStop(0, PALETTE.floorBody);
+  body.addColorStop(1, PALETTE.floorDeep);
+  ctx.fillStyle = body;
+  ctx.fillRect(left, level.h - 0.02, right - left, bottom - level.h + 0.02);
+  for (const [x0, x1] of [[left, 0], [level.w, right]]) {
+    if (x1 <= x0) continue;
+    ctx.fillStyle = body;
+    ctx.fillRect(x0, ground, x1 - x0, level.h - ground);
+    drawEdge(ctx, x0, ground, x1 - x0);
+  }
+  // The rows of the level itself take their colour from the same fade.
+  ctx.fillStyle = body;
+  ctx.fillRect(0, ground, level.w, level.h - ground);
+}
+
+/** The lit lip along the top of anything that can be stood on. */
+function drawEdge(ctx: CanvasRenderingContext2D, x: number, y: number, w: number): void {
+  ctx.fillStyle = PALETTE.floorTop;
+  ctx.fillRect(x, y, w, 0.16);
+  ctx.fillStyle = PALETTE.floorEdge;
+  ctx.fillRect(x, y, w, 0.05);
 }
 
 function drawTerrain(ctx: CanvasRenderingContext2D, level: Level): void {
+  const { ground } = shotOf(level);
   for (let y = 0; y < level.h; y++) {
     for (let x = 0; x < level.w; x++) {
       const cell = cellAt(level, x, y);
-      if (cell === Cell.Solid) drawSolid(ctx, level, x, y);
-      else if (cell === Cell.Spike) drawSpikes(ctx, x, y);
+      if (cell === Cell.Solid) {
+        // Runs of solid are drawn as one piece: tile by tile, the seams show.
+        let end = x + 1;
+        while (cellAt(level, end, y) === Cell.Solid) end++;
+        if (y < ground) {
+          ctx.fillStyle = PALETTE.floorBody;
+          ctx.fillRect(x, y, end - x, 1);
+        }
+        drawLips(ctx, level, x, end, y);
+        x = end - 1;
+      } else if (cell === Cell.Spike) drawPit(ctx, x, y);
       else if (cell === Cell.Mark) drawMark(ctx, x, y);
     }
   }
 }
 
-function drawSolid(ctx: CanvasRenderingContext2D, level: Level, x: number, y: number): void {
-  ctx.fillStyle = PALETTE.floorBody;
-  ctx.fillRect(x, y, 1, 1);
-  // Only cap the tiles that are actually a surface — an unbroken lit edge along
-  // the top of each platform reads as a floor; capping every tile reads as tiles.
-  if (cellAt(level, x, y - 1) !== Cell.Solid) {
-    ctx.fillStyle = PALETTE.floorTop;
-    ctx.fillRect(x, y, 1, 0.16);
-    ctx.fillStyle = PALETTE.floorEdge;
-    ctx.fillRect(x, y, 1, 0.05);
+/** Light the parts of a run that are actually a surface, not buried under more of it. */
+function drawLips(
+  ctx: CanvasRenderingContext2D,
+  level: Level,
+  from: number,
+  to: number,
+  y: number,
+): void {
+  let start = -1;
+  for (let x = from; x <= to; x++) {
+    const open = x < to && cellAt(level, x, y - 1) !== Cell.Solid;
+    if (open && start < 0) start = x;
+    if (!open && start >= 0) {
+      drawEdge(ctx, start, y, x - start);
+      start = -1;
+    }
   }
+}
+
+function drawPit(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.fillStyle = PALETTE.pit;
+  ctx.fillRect(x - 0.01, y, 1.02, 1);
+  drawSpikes(ctx, x, y);
 }
 
 function drawSpikes(ctx: CanvasRenderingContext2D, x: number, y: number): void {
