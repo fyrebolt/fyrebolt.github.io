@@ -1,6 +1,7 @@
 import {
   Component,
   createElement,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -8,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { focusPage } from '../ios/focus';
 import Spinner from '../ios/Spinner';
 import { AppArtwork } from './AppArt';
 import { appById, type AppDef } from './apps';
@@ -42,11 +44,25 @@ export default function AppWindow({ id }: { id: string }) {
   }, [id]);
 
   // Hand the keyboard over with the screen: once an app is in front, keys go to
-  // it, not to the icon that was clicked to open it.
-  useEffect(() => {
+  // it, not to the icon that was clicked to open it. Coming back, that means to
+  // whatever they were going to before, like a message half written.
+  const last = useRef<HTMLElement | null>(null);
+  const takeKeys = useCallback(() => {
     const el = content.current;
-    if (active && el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
-  }, [active]);
+    if (!el) return;
+    const idle = () => document.activeElement === el || !el.contains(document.activeElement);
+    if (idle() && last.current && el.contains(last.current)) {
+      last.current.focus({ preventScroll: true });
+    }
+    if (idle()) focusPage(el);
+  }, []);
+  useEffect(() => {
+    if (!active) return;
+    takeKeys();
+    // Nothing can have the keyboard while it is hidden, and the stage may only be
+    // about to show this window. It will have by the time it is done here.
+    if (!content.current?.contains(document.activeElement)) queueMicrotask(takeKeys);
+  }, [active, takeKeys]);
 
   if (!app) return null;
   return (
@@ -62,12 +78,15 @@ export default function AppWindow({ id }: { id: string }) {
           className="win-content"
           tabIndex={-1}
           inert={!active}
+          onFocus={(e) => {
+            if (e.target !== e.currentTarget) last.current = e.target;
+          }}
           // Using an app is what makes it the most recent one.
           onPointerDownCapture={() => stage.commitRecency()}
         >
           <AppContext value={context}>
             <CrashGuard app={app}>
-              <AppBody app={app} />
+              <AppBody app={app} onReady={takeKeys} />
             </CrashGuard>
             {/* Sheets and dialogs portal into here, so they belong to the window. */}
             <div ref={setOverlay} className="win-overlay" />
@@ -89,7 +108,7 @@ export default function AppWindow({ id }: { id: string }) {
  * starts moving. If it turns up halfway through the opening animation it waits
  * for the landing: mounting is the one thing expensive enough to be seen.
  */
-function AppBody({ app }: { app: AppDef }) {
+function AppBody({ app, onReady }: { app: AppDef; onReady: () => void }) {
   const App = useOS(() => stage.moduleFor(app.id));
   const failed = useOS(() => stage.failed(app.id));
   const moving = useOS((s) => s.moving);
@@ -97,6 +116,9 @@ function AppBody({ app }: { app: AppDef }) {
   const [cold] = useState(App === undefined);
 
   if (App && !mounted && !moving) setMounted(true);
+  useEffect(() => {
+    if (mounted) onReady();
+  }, [mounted, onReady]);
   if (App && mounted) {
     return (
       <div className={cold ? 'app app-late' : 'app'}>

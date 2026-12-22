@@ -57,6 +57,12 @@ export default function Printer() {
 
   useEffect(() => () => animRef.current?.cancel(), []);
   const whereIsThePage = useCallback(() => paperRef.current?.getBoundingClientRect(), []);
+  // Put back, with the keyboard still on it.
+  useEffect(() => {
+    if (!reading) return;
+    const paper = paperRef.current;
+    return () => paper?.focus({ preventScroll: true });
+  }, [reading]);
 
   useEffect(() => {
     let cancelled = false;

@@ -1,8 +1,13 @@
 import { useLayoutEffect, useState, type RefObject } from 'react';
+import { stage } from '../os/stage';
 
-/** Whether something is at least so many px across. Settled before it is first painted. */
+/**
+ * Whether something that fills its window is at least so many px across. The
+ * window fills the screen, so the first guess is a good one, and it is settled
+ * before anything is painted either way.
+ */
 export function useWide(ref: RefObject<HTMLElement | null>, least: number): boolean {
-  const [wide, setWide] = useState(false);
+  const [wide, setWide] = useState(() => stage.metrics.width >= least);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
