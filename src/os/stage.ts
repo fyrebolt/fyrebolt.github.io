@@ -35,7 +35,7 @@ export interface OSState {
   running: readonly string[];
   /** Everything mounted, in the order it was opened: `running`, plus any on their way out. */
   windows: readonly string[];
-  /** Something is in flight. Apps hold off on heavy work until it lands. */
+  /** Something is visibly in flight. Apps hold off on heavy work until it lands. */
   moving: boolean;
   /** The Home indicator has hold of something. */
   dragging: boolean;
@@ -134,6 +134,10 @@ class Win {
 
   get settled() {
     return this.all.every((s) => s.settled);
+  }
+
+  get near() {
+    return this.all.every((s) => s.near);
   }
 
   step(dt: number) {
@@ -1121,8 +1125,8 @@ export class Stage {
   // --- Frames ---------------------------------------------------------------
 
   private wake() {
-    if (this.raf) return;
     if (!this.state.moving) this.set({ moving: true });
+    if (this.raf) return;
     if (document.visibilityState === 'hidden') {
       this.finish();
       return;
@@ -1145,15 +1149,19 @@ export class Stage {
       this.ride(this.scroll.value - before);
     }
     let moving = !this.home.settled || !this.dock.settled || !this.scroll.settled;
+    let visibly = !this.home.near || !this.dock.near || !this.scroll.near;
     for (const win of [...this.wins.values()]) {
       if (!win.shown) continue;
       win.step(dt);
+      if (!win.near) visibly = true;
       if (!win.settled) moving = true;
       else if (win.leaving) this.land(win);
     }
     this.paint();
-    if (moving || this.pan?.moved || (this.card && this.card.axis !== 'none')) {
+    const held = this.pan?.moved || (this.card && this.card.axis !== 'none');
+    if (moving || held) {
       this.raf = requestAnimationFrame(this.frame);
+      if (!visibly && !held) this.set({ moving: false });
     } else {
       this.finish();
     }

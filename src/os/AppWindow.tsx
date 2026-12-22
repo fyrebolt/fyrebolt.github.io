@@ -139,7 +139,8 @@ function AppBody({ app, onReady }: { app: AppDef; onReady: () => void }) {
   }
   return (
     <div className="app-splash">
-      <Spinner size={34} label={`Opening ${app.label}`} />
+      {/* Only while there is something to wait for, and not just the landing. */}
+      {!App && <Spinner size={34} label={`Opening ${app.label}`} />}
     </div>
   );
 }
