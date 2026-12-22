@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { CropRect } from '../sticker/types';
 
@@ -58,7 +58,6 @@ interface CropDrag {
 export default function CropEditor({ el, media, onChange }: Props) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const drag = useRef<CropDrag | null>(null);
-  const [active, setActive] = useState(false);
 
   // The sticker's full source area, in canvas fractions (0..1 of out). Invariant
   // under our edits, so the pinned source doesn't shift while cropping.
@@ -106,7 +105,6 @@ export default function CropEditor({ el, media, onChange }: Props) {
         /* ignore */
       }
       drag.current = { mode, orig: el.crop, startSrc: toSrc(e.clientX, e.clientY) };
-      setActive(true);
     },
     [el.crop, toSrc],
   );
@@ -148,7 +146,6 @@ export default function CropEditor({ el, media, onChange }: Props) {
       /* ignore */
     }
     drag.current = null;
-    setActive(false);
   }, []);
 
   // Anchor rect + crop box in canvas percentages.
@@ -163,43 +160,39 @@ export default function CropEditor({ el, media, onChange }: Props) {
   const srcUrl = media instanceof HTMLImageElement ? media.src : media?.currentSrc || (media as HTMLVideoElement | undefined)?.src;
 
   return (
-    <div ref={overlayRef} onPointerMove={move} onPointerUp={end} className="absolute inset-0 z-30 touch-none overflow-hidden rounded-lg">
+    <div
+      ref={overlayRef}
+      onPointerMove={move}
+      onPointerUp={end}
+      onPointerCancel={end}
+      className="cam-crop"
+    >
       {/* pinned full source (context outside the crop); outside is dimmed by the
           crop box's spotlight shadow below */}
       <div
-        className="absolute overflow-hidden pointer-events-none rounded-sm ring-1 ring-white/20"
+        className="cam-source"
         style={{ left: `${srcLeft}%`, top: `${srcTop}%`, width: `${srcW}%`, height: `${srcH}%` }}
       >
         {srcUrl && media instanceof HTMLImageElement && (
-          <img src={srcUrl} alt="" className="w-full h-full object-fill opacity-45" draggable={false} />
+          <img src={srcUrl} alt="" draggable={false} />
         )}
         {srcUrl && media instanceof HTMLVideoElement && (
-          <video src={srcUrl} muted playsInline className="w-full h-full object-fill opacity-45" />
+          <video src={srcUrl} muted playsInline />
         )}
       </div>
 
       {/* the crop rectangle */}
       <div
         onPointerDown={(e) => begin(e, 'move')}
-        className="absolute border-2 border-[var(--color-primary-green)] cursor-move"
-        style={{
-          left: `${boxLeft}%`,
-          top: `${boxTop}%`,
-          width: `${boxW}%`,
-          height: `${boxH}%`,
-          boxShadow: '0 0 0 100vmax rgba(0,0,0,0.35)',
-        }}
+        className="cam-pick cam-window"
+        style={{ left: `${boxLeft}%`, top: `${boxTop}%`, width: `${boxW}%`, height: `${boxH}%` }}
       >
-        {active && (
-          <div className="absolute -top-5 left-0 text-[9px] px-1 rounded bg-[var(--color-primary-green)] text-black font-bold whitespace-nowrap pointer-events-none">
-            crop
-          </div>
-        )}
         {HANDLES.map((h) => (
           <div
             key={h.mode}
             onPointerDown={(e) => begin(e, h.mode)}
-            className="absolute w-3 h-3 -translate-x-1/2 -translate-y-1/2 bg-white border border-[var(--color-primary-green)] rounded-sm"
+            className="cam-corner"
+            data-at={h.mode}
             style={{ left: h.left, top: h.top, cursor: h.cursor }}
           />
         ))}

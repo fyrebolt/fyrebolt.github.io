@@ -3697,7 +3697,6 @@ export default function VideoEditor() {
                           out={out}
                           settings={effectiveGuides}
                           others={otherBoxes}
-                          color="#74b9ff"
                           onChange={(nt) => onClipTransform(clip, nt)}
                           onGuides={setGuideLines}
                         />

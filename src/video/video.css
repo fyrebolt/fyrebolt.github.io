@@ -1,0 +1,156 @@
+/* What is selected, and the handles on it. */
+.cam-pick {
+  position: absolute;
+  pointer-events: auto;
+  cursor: move;
+  touch-action: none;
+  outline: 1.5px solid #fff;
+  outline-offset: calc(var(--pad) - 0.5px);
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.5));
+}
+/* Text is measured to its last pixel, so the box stands off it. */
+.cam-pick::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--pad));
+}
+.cam-grip,
+.cam-turn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: #1c1c1e;
+  translate: -50% -50%;
+}
+.cam-grip {
+  width: 11px;
+  height: 11px;
+}
+/* Bigger than it looks, for fingers. */
+.cam-grip::after,
+.cam-turn::after,
+.cam-corner::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+}
+.cam-turn {
+  top: calc(-24px - var(--pad));
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  cursor: grab;
+}
+.cam-turn[data-inside] {
+  top: 24px;
+}
+.cam-angle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.66);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Cropping it, or choosing what it zooms in on: the part to keep is a window, with
+   the rest dimmed. The shadow does the dimming, and the outer box clips it. */
+.cam-crop {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  touch-action: none;
+}
+.cam-source {
+  position: absolute;
+  overflow: clip;
+}
+.cam-source > :is(img, video) {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  opacity: 0.45;
+}
+.cam-window {
+  box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.5);
+  clip-path: none;
+  filter: none;
+}
+.cam-crop:has(.cam-window) {
+  /* As far as the handles, which stand out past the picture, and no further. */
+  clip-path: inset(-14px);
+}
+.cam-window::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.35;
+  background:
+    linear-gradient(to right, transparent calc(100% / 3), #fff 0 calc(100% / 3 + 1px), transparent 0 calc(200% / 3), #fff 0 calc(200% / 3 + 1px), transparent 0),
+    linear-gradient(to bottom, transparent calc(100% / 3), #fff 0 calc(100% / 3 + 1px), transparent 0 calc(200% / 3), #fff 0 calc(200% / 3 + 1px), transparent 0);
+}
+.cam-corner {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  translate: -50% -50%;
+}
+.cam-corner::before {
+  content: '';
+  position: absolute;
+  inset: 8.5px;
+  border-radius: 9px;
+  background: #fff;
+}
+.cam-corner:is([data-at='n'], [data-at='s'])::before {
+  inset: 9px 0;
+}
+.cam-corner:is([data-at='e'], [data-at='w'])::before {
+  inset: 0 9px;
+}
+/* The corners are brackets, outside the line. */
+.cam-corner:is([data-at='nw'], [data-at='ne'], [data-at='sw'], [data-at='se'])::before {
+  inset: 8px -5px -5px 8px;
+  border: solid #fff;
+  border-width: 4px 0 0 4px;
+  border-radius: 3px 0 0;
+  background: none;
+}
+.cam-corner[data-at='ne'] {
+  rotate: 90deg;
+}
+.cam-corner[data-at='se'] {
+  rotate: 180deg;
+}
+.cam-corner[data-at='sw'] {
+  rotate: 270deg;
+}
+.cam-bounds {
+  position: absolute;
+  border: 1px dashed rgba(255, 255, 255, 0.4);
+}
+
+/* Lines that things are being locked onto. */
+.cam-guide {
+  position: absolute;
+  z-index: 22;
+  background: var(--color-accent);
+  pointer-events: none;
+}
+.cam-guide[data-axis='x'] {
+  inset: 0 auto;
+  width: 1px;
+}
+.cam-guide[data-axis='y'] {
+  inset: auto 0;
+  height: 1px;
+}

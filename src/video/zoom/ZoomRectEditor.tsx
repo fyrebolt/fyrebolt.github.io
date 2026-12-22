@@ -36,7 +36,7 @@ interface Props {
  * Rectangle editor drawn over the full-frame preview: 8 resize handles + body
  * drag, in source-normalised coords. The crop stays axis-aligned (crop
  * semantics), snapping to the frame centre (gated by the shared centre toggles)
- * and always to the output aspect ratio, with purple guide lines while snapped.
+ * and always to the output aspect ratio, with guide lines while snapped.
  */
 export default function ZoomRectEditor({ rect, srcW, srcH, out, settings, onChange }: Props) {
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -156,33 +156,31 @@ export default function ZoomRectEditor({ rect, srcW, srcH, out, settings, onChan
       ref={overlayRef}
       onPointerMove={move}
       onPointerUp={end}
-      className="absolute inset-0 z-20 touch-none"
+      onPointerCancel={end}
+      className="cam-crop"
     >
       {/* source-frame bounds */}
       <div
-        className="absolute border border-dashed border-white/25 pointer-events-none"
+        className="cam-bounds"
         style={{ left: `${vaLeft}%`, top: `${vaTop}%`, width: `${vaW}%`, height: `${vaH}%` }}
       />
       {/* centre guides */}
-      {guides.cx && <div className="absolute top-0 bottom-0 w-px bg-[#b57cff] shadow-[0_0_6px_#b57cff] pointer-events-none" style={{ left: `${centerXPct}%` }} />}
-      {guides.cy && <div className="absolute left-0 right-0 h-px bg-[#b57cff] shadow-[0_0_6px_#b57cff] pointer-events-none" style={{ top: `${centerYPct}%` }} />}
+      {guides.cx && <i className="cam-guide" data-axis="x" style={{ left: `${centerXPct}%` }} />}
+      {guides.cy && <i className="cam-guide" data-axis="y" style={{ top: `${centerYPct}%` }} />}
 
       {/* the crop rectangle */}
       <div
         onPointerDown={(e) => begin(e, 'move')}
-        className="absolute border-2 border-[var(--color-primary-green)] bg-[rgba(139,233,199,0.08)] cursor-move"
+        className="cam-pick cam-window"
         style={{ left: `${boxLeft}%`, top: `${boxTop}%`, width: `${boxW}%`, height: `${boxH}%` }}
       >
-        {guides.ar && (
-          <div className="absolute -top-5 left-0 text-[9px] px-1 rounded bg-[#b57cff] text-black font-bold whitespace-nowrap pointer-events-none">
-            = output ratio
-          </div>
-        )}
+        {guides.ar && <output className="cam-angle">Fills the frame</output>}
         {HANDLES.map((h) => (
           <div
             key={h.mode}
             onPointerDown={(e) => begin(e, h.mode)}
-            className="absolute w-3 h-3 -translate-x-1/2 -translate-y-1/2 bg-white border border-[var(--color-primary-green)] rounded-sm"
+            className="cam-corner"
+            data-at={h.mode}
             style={{ left: h.left, top: h.top, cursor: h.cursor }}
           />
         ))}
