@@ -7,7 +7,7 @@
 // reset are discrete one-shot entries.
 
 import { Field, Slider } from '../ui';
-import type { ColorGrade } from '../grade';
+import type { ColorGrade } from '../../../project/grade';
 import {
   GRADE_PRESETS,
   GRADE_MIN,
@@ -16,7 +16,7 @@ import {
   clampGrade,
   isNeutralGrade,
   matchPreset,
-} from '../grade';
+} from '../../../project/grade';
 
 interface Props {
   grade: ColorGrade;

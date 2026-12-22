@@ -3,9 +3,9 @@
 // (the unified timeline's unit) rather than the classic tool's milliseconds.
 
 import { ColorField, DangerButton, Field, NumberField, Slider, Toggle } from '../ui';
-import { round2 } from '../constants';
-import type { BannerPosition, BannerStyle } from '../../types';
-import type { BannerLayer } from '../types';
+import { round2 } from '../../../project/constants';
+import type { BannerPosition, BannerStyle } from '../../../types';
+import type { BannerLayer } from '../../../project/types';
 
 const POSITIONS: { key: BannerPosition; label: string }[] = [
   { key: 'top', label: 'Top' },

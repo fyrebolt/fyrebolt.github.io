@@ -15,8 +15,8 @@
 import { useCallback, useMemo, useState } from 'react';
 import { NumberField, Toggle } from '../ui';
 import VolumeCurveEditor from './VolumeCurveEditor';
-import type { VideoClip } from '../clips';
-import { clipLen, applyOscillation } from '../clips';
+import type { VideoClip } from '../../../project/clips';
+import { clipLen, applyOscillation } from '../../../project/clips';
 
 interface Props {
   clip: VideoClip;

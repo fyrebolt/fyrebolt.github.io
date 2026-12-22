@@ -13,8 +13,8 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { Field } from '../ui';
-import type { VolumePoint } from '../clips';
-import { clampLevel, sortedVolume, VOLUME_MAX } from '../clips';
+import type { VolumePoint } from '../../../project/clips';
+import { clampLevel, sortedVolume, VOLUME_MAX } from '../../../project/clips';
 
 const H = 150; // lane height, px
 const PAD = 12; // inner inset so edge points stay grabbable, px

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { drawSketchStrokes } from '../render';
-import type { SketchPoint, SketchStroke } from './types';
-import { totalArc } from './types';
+import { drawSketchStrokes } from '../../render';
+import type { SketchPoint, SketchStroke } from '../../sketch/types';
+import { totalArc } from '../../sketch/types';
 
 const BASE = 640; // longer-side internal resolution of the pad
 

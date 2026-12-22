@@ -6,9 +6,9 @@
 // fine slider for the selected point, a whoosh toggle, and clear / remove.
 
 import { DangerButton, Field } from '../ui';
-import { round2 } from '../constants';
-import { FREEZE_EPS, MAX_SPEED, sortedSpeeds } from '../../timemachine/types';
-import type { TimeMachineLayer } from '../types';
+import { round2 } from '../../../project/constants';
+import { FREEZE_EPS, MAX_SPEED, sortedSpeeds } from '../../../timemachine/types';
+import type { TimeMachineLayer } from '../../../project/types';
 
 function speedLabel(speed: number): string {
   if (speed <= FREEZE_EPS) return 'Freeze';

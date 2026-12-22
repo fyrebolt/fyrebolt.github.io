@@ -3,8 +3,8 @@
 // The pins on the timeline are for placing and eyeballing; this panel is for
 // naming, recolouring, and jumping. Both edit the same Project.markers array.
 
-import type { Marker } from '../markers';
-import { MARKER_COLORS, MARKER_LABEL_MAX, sortedMarkers } from '../markers';
+import type { Marker } from '../../../project/markers';
+import { MARKER_COLORS, MARKER_LABEL_MAX, sortedMarkers } from '../../../project/markers';
 import { NumberInput } from '../ui';
 
 function fmt(sec: number): string {

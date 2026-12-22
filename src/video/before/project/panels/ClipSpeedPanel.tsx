@@ -23,7 +23,7 @@ import {
   clipSpeed,
   isFrozen,
   type VideoClip,
-} from '../clips';
+} from '../../../project/clips';
 
 interface Props {
   clip: VideoClip;

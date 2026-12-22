@@ -17,13 +17,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import type { ClipKind } from './clips';
-import Glyph from '../../ios/Glyph';
-import { clipGlyph } from './clips';
-import type { Waveform } from './waveform';
-import { getWaveform, waveformPolygon } from './waveform';
-import type { GuideSettings, TimeSnapTarget } from '../transform/snapEngine';
-import { snapTime } from '../transform/snapEngine';
+import type { ClipKind } from '../../project/clips';
+import Glyph from '../../../ios/Glyph';
+import { clipGlyph } from '../../project/clips';
+import type { Waveform } from '../../project/waveform';
+import { getWaveform, waveformPolygon } from '../../project/waveform';
+import type { GuideSettings, TimeSnapTarget } from '../../transform/snapEngine';
+import { snapTime } from '../../transform/snapEngine';
 
 export interface ClipExtent {
   id: string;

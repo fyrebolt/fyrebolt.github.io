@@ -4,8 +4,8 @@
 // is also entered by double-clicking the sticker on the preview.
 
 import { DangerButton, NumberField } from '../ui';
-import { round2 } from '../constants';
-import type { StickerLayer } from '../types';
+import { round2 } from '../../../project/constants';
+import type { StickerLayer } from '../../../project/types';
 
 interface Props {
   layer: StickerLayer;

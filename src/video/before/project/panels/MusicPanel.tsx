@@ -9,9 +9,9 @@
 
 import { Slider, Toggle } from '../ui';
 import VolumeCurveEditor from './VolumeCurveEditor';
-import type { MusicElement } from '../../music/types';
-import { segLen } from '../../music/types';
-import { MIN_CLIP_LEN } from '../clips';
+import type { MusicElement } from '../../../music/types';
+import { segLen } from '../../../music/types';
+import { MIN_CLIP_LEN } from '../../../project/clips';
 
 interface Props {
   el: MusicElement;
