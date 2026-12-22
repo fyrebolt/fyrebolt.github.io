@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import Glyph from '../ios/Glyph';
+import Scroll from '../ios/Scroll';
 import { useAppPage } from '../os/hooks';
 import { navigate } from '../os/router';
 import { TOOLS, toolById } from './tools/registry';
@@ -49,13 +50,13 @@ export default function VideoEditor() {
       </aside>
 
       {/* A tool is a page of its own, so each one opens at the top. */}
-      <main className="classic-page" key={tool.id}>
+      <Scroll className="classic-page" role="main" key={tool.id}>
         <h2>{tool.label}</h2>
         <p className="classic-blurb">{tool.blurb}</p>
         <div className="classic-tool">
           <Tool />
         </div>
-      </main>
+      </Scroll>
     </div>
   );
 }

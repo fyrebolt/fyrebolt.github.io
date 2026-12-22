@@ -592,6 +592,11 @@
   position: relative;
   overflow: auto;
   overscroll-behavior: contain;
+  /* Under the ruler, and in from the corners of the panel. */
+  scroll-padding: 30px 14px 14px;
+}
+.tl:has(.tl-pins) {
+  scroll-padding-top: 51px;
 }
 .tl-content {
   position: relative;
@@ -1197,6 +1202,7 @@
 
 /* ===== The settings ===== */
 .cam-side {
+  position: relative;
   grid-area: 2 / 2 / 4 / 3;
   width: var(--side);
   margin-left: 9px;
@@ -1213,10 +1219,10 @@
   visibility: visible;
   transition-delay: 0s;
 }
-.cam-side > * {
+.cam-side > :not(.scrollbar) {
   transition: opacity 0.2s ease;
 }
-.cam-side[inert] > * {
+.cam-side[inert] > :not(.scrollbar) {
   opacity: 0.4;
 }
 .cam-head {
@@ -1272,6 +1278,7 @@
   min-height: 0;
   overflow: hidden auto;
   overscroll-behavior: contain;
+  scroll-padding-bottom: 14px;
   padding: 1px 12px 22px;
 }
 

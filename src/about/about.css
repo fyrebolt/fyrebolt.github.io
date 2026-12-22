@@ -68,7 +68,7 @@
 
 /* ===== Groups ===== */
 .about-groups > * {
-  scroll-margin-top: calc(var(--status) + var(--nav) + 12px);
+  scroll-margin-top: 12px;
 }
 .about-bio {
   font-size: 16px;

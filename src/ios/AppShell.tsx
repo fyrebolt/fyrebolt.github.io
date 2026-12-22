@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import Scroll from './Scroll';
 import './appshell.css';
 
 /**
@@ -64,13 +65,13 @@ export default function AppShell({
         </div>
         <div className="nav-side nav-right">{right}</div>
       </header>
-      <div className="shell-scroll" ref={scroller} tabIndex={-1}>
+      <Scroll className="shell-scroll" ref={scroller} tabIndex={-1}>
         <main className="shell-body" style={{ maxWidth }}>
           {eyebrow && <p className="shell-eyebrow">{eyebrow}</p>}
           {large && <h1 className="shell-title">{title}</h1>}
           {children}
         </main>
-      </div>
+      </Scroll>
     </div>
   );
 }

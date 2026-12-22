@@ -4,6 +4,7 @@ import { Button, Segmented, Slider as Track } from '../ios';
 import Alert from '../ios/Alert';
 import Glyph, { type GlyphName } from '../ios/Glyph';
 import Menu, { MenuGroup, MenuItem } from '../ios/Menu';
+import Scroll from '../ios/Scroll';
 import { useFileDrop } from '../ios/useFileDrop';
 import { COMMAND, shortcut } from '../os/device';
 import { setFullScreen } from '../os/fullscreen';
@@ -3671,7 +3672,7 @@ export default function VideoEditor() {
                 </>
               }
             />
-            <div className="cam-scroll" key={`layer ${selectedLayer.id}`}>
+            <Scroll className="cam-scroll" key={`layer ${selectedLayer.id}`}>
               {selectedLayer.hidden && (
                 <Flag glyph="eye-off" undo="Show" onUndo={() => toggleLayerFlag(selectedLayer.id, 'hidden')}>
                   Hidden, so it isn’t in the video
@@ -3771,7 +3772,7 @@ export default function VideoEditor() {
                   }}
                 />
               )}
-            </div>
+            </Scroll>
           </>
         ) : selectedClip ? (
           <>
@@ -3819,7 +3820,7 @@ export default function VideoEditor() {
                 <Segmented options={clipTabs} value={tab} onChange={setClipTab} />
               </div>
             )}
-            <div className="cam-scroll" key={`${tab} ${selectedClip.id}`}>
+            <Scroll className="cam-scroll" key={`${tab} ${selectedClip.id}`}>
               {tab === 'clip' && isStill(selectedClip) && (
                 <Section>
                   <Slider
@@ -3895,7 +3896,7 @@ export default function VideoEditor() {
                   onChange={(g, discrete) => editClip(selectedClip.id, { grade: g }, discrete)}
                 />
               )}
-            </div>
+            </Scroll>
           </>
         ) : cutAt !== null ? (
           <>
@@ -3905,19 +3906,19 @@ export default function VideoEditor() {
               tint="motion"
               onBack={deselect}
             />
-            <div className="cam-scroll" key={`cut ${cutAt}`}>
+            <Scroll className="cam-scroll" key={`cut ${cutAt}`}>
               <TransitionPanel
                 clips={clips}
                 index={cutAt}
                 onEdit={setTransition}
                 onRandomizeAll={randomizeTransitions}
               />
-            </div>
+            </Scroll>
           </>
         ) : (
           <>
             <InspectorHead title="Project" />
-            <div className="cam-scroll" key="project">
+            <Scroll className="cam-scroll" key="project">
               <Section title="Format">
                 <Choice
                   label="Shape"
@@ -4000,7 +4001,7 @@ export default function VideoEditor() {
                   }}
                 />
               </Section>
-            </div>
+            </Scroll>
           </>
         )}
       </aside>

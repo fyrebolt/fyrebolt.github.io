@@ -11,6 +11,7 @@
   padding: 7px;
   overflow: hidden auto;
   overscroll-behavior: contain;
+  scrollbar-width: none;
   border-radius: 22px;
   background: color-mix(in srgb, var(--color-bg-elevated) 80%, transparent);
   backdrop-filter: saturate(180%) blur(34px);

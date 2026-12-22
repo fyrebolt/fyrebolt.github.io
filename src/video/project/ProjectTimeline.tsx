@@ -19,6 +19,7 @@
 import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import Glyph from '../../ios/Glyph';
+import Scroll from '../../ios/Scroll';
 import type { GlyphName } from '../../ios/glyphs';
 import type { Attachment, CaptionEl } from '../captions/types';
 import { elementEnd as captionEnd, staticWindowOf } from '../captions/types';
@@ -288,9 +289,15 @@ export default function ProjectTimeline(props: Props) {
     const el = pane.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey) return;
-      e.preventDefault();
-      zoomBy.current?.(Math.exp(-e.deltaY * 0.012), e.clientX);
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        zoomBy.current?.(Math.exp(-e.deltaY * 0.012), e.clientX);
+      } else if (!e.deltaX && !e.shiftKey && el.scrollHeight <= el.clientHeight) {
+        // A mouse's wheel only goes up and down. With no rows out of sight that way,
+        // it goes along the timeline.
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
+      }
     };
     /** How far apart two fingers were, and the middle of them. */
     let was: { spread: number; x: number } | null = null;
@@ -738,7 +745,7 @@ export default function ProjectTimeline(props: Props) {
   const at = currentSec * pps;
 
   return (
-    <div className="tl" ref={pane} data-settling={settling || undefined}>
+    <Scroll className="tl" ref={pane} sideways data-settling={settling || undefined}>
       <div
         className="tl-content"
         style={{ width: span * pps + 2 * GUTTER + TAIL, paddingInline: GUTTER }}
@@ -850,7 +857,7 @@ export default function ProjectTimeline(props: Props) {
         )}
         <i className="tl-playhead" style={{ left: at + GUTTER }} />
       </div>
-    </div>
+    </Scroll>
   );
 }
 
