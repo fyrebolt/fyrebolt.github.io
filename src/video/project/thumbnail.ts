@@ -2,9 +2,9 @@
 //
 // Small, self-contained previews for asset-library entries, generated once from
 // an uploaded blob: a downscaled frame for images, a grabbed frame for videos,
-// and a drawn waveform (falling back to a note icon) for audio. Everything is
-// emitted as a compact JPEG data URL so it can live inside the IndexedDB entry
-// next to the original bytes.
+// and a drawn waveform for audio. Everything is emitted as a compact JPEG data URL
+// so it can live inside the IndexedDB entry next to the original bytes. Something
+// that can't be drawn gets an empty string, and the library shows an icon instead.
 //
 // `hashBlob` gives each upload a stable content fingerprint so re-uploading the
 // same file in a later project doesn't pile up duplicate library entries.
@@ -146,38 +146,20 @@ async function audioPeaks(blob: Blob, buckets: number): Promise<Float32Array | n
   }
 }
 
-/** A note-glyph fallback used when audio can't be decoded to a waveform. */
-function audioIconThumb(): string {
-  const canvas = document.createElement('canvas');
-  canvas.width = THUMB_MAX;
-  canvas.height = Math.round(THUMB_MAX * 0.6);
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = '#1b2233';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#8be9c7';
-    ctx.font = `${Math.round(canvas.height * 0.5)}px sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('🎵', canvas.width / 2, canvas.height / 2);
-  }
-  return canvas.toDataURL('image/jpeg', JPEG_QUALITY);
-}
-
 async function makeAudioThumb(blob: Blob): Promise<string> {
   const W = THUMB_MAX;
   const H = Math.round(THUMB_MAX * 0.6);
   const cols = 56;
   const peaks = await audioPeaks(blob, cols);
-  if (!peaks) return audioIconThumb();
+  if (!peaks) return '';
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return audioIconThumb();
-  ctx.fillStyle = '#1b2233';
+  if (!ctx) return '';
+  ctx.fillStyle = '#17251c';
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#8be9c7';
+  ctx.fillStyle = '#34c971';
   const mid = H / 2;
   const gap = 1;
   const bw = W / cols;

@@ -1,11 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
-import IpadFrame from '../ios/IpadFrame';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import type { CSSProperties, PointerEvent as ReactPointerEvent, RefObject } from 'react';
+import { Button, Segmented, Slider as Track } from '../ios';
+import Alert from '../ios/Alert';
+import Glyph, { type GlyphName } from '../ios/Glyph';
+import Menu, { MenuGroup, MenuItem } from '../ios/Menu';
+import { useFileDrop } from '../ios/useFileDrop';
+import { COMMAND, shortcut } from '../os/device';
+import { useAppActive, useSettings } from '../os/hooks';
+import { setSettings } from '../os/settings';
 import { Compositor } from './project/Compositor';
 import type { ClipEl } from './project/Compositor';
-import ProjectTimeline from './before/project/ProjectTimeline';
-import type { ClipExtent } from './before/project/ClipLane';
-import ClipStrip from './before/project/ClipStrip';
+import ProjectTimeline, { MAX_ZOOM } from './project/ProjectTimeline';
+import type { ClipExtent } from './project/ClipLane';
 import { forgetWaveform } from './project/waveform';
 import ZoomRectEditor from './zoom/ZoomRectEditor';
 import TransformBox from './transform/TransformBox';
@@ -20,10 +26,11 @@ import type { BoilPoolId } from './captions/fonts';
 import { createAttachment, staticWindowOf } from './captions/types';
 import type { Attachment, AttachmentType, Caption, CaptionEl, TypewriterCaption } from './captions/types';
 import FindReplace from './captions/FindReplace';
-import HelpPanel from './before/HelpPanel';
+import HelpPanel from './HelpPanel';
 import { replaceAllInText, replaceOneAt } from './captions/search';
 import type { CaptionText } from './captions/search';
 import { createZoom } from './zoom/types';
+import { defaultZoomRect } from './zoom/defaultRect';
 import type { ZoomKeyframe, ZoomRect } from './zoom/types';
 import { applySpeedRegion, clampSpeed, speedAt, REGION_RAMP, REGION_HOLD, FREEZE_RAMP } from './timemachine/types';
 import type { SpeedPoint } from './timemachine/types';
@@ -69,10 +76,14 @@ import type { VideoClip } from './project/clips';
 import {
   createBlankClip,
   createClip,
+  clampHold,
+  clipGlyph,
   clipLen,
+  clipSpeed,
   clipZ,
   baseDuration,
   isBlank,
+  isFrozen,
   isFullCrop,
   isStill,
   layoutClips,
@@ -86,32 +97,44 @@ import {
 import type { Transition } from './project/transitions';
 import {
   clampDuration as clampTransitionDur,
+  glyphOf,
+  isSequenceEdge,
   randomizeAll as randomizeAllTransitions,
   transitionAt,
+  windowAt,
 } from './project/transitions';
 import type { ColorGrade } from './project/grade';
 import { NEUTRAL_GRADE } from './project/grade';
 import type { Marker } from './project/markers';
 import { createMarker, markerAt, stepMarker } from './project/markers';
-import MarkerPanel from './before/project/panels/MarkerPanel';
+import MarkerPanel from './project/panels/MarkerPanel';
 import { compileWarp, bannerBlockedSpans, fitBannerFreeze, fitBannerHold } from './project/timeMap';
-import { Panel, Section, Field, ChoiceGrid, Slider, NumberInput } from './before/project/ui';
-import { RATIO_LABELS, FILL_LABELS, FRAME_SEC } from './project/constants';
-import CaptionPanel from './before/project/panels/CaptionPanel';
-import BannerPanel from './before/project/panels/BannerPanel';
-import ZoomPanel from './before/project/panels/ZoomPanel';
-import TimeMachinePanel from './before/project/panels/TimeMachinePanel';
-import SketchPanel from './before/project/panels/SketchPanel';
-import type { Pen } from './before/project/panels/SketchPanel';
-import HighlighterPanel from './before/project/panels/HighlighterPanel';
-import DramaticPanel from './before/project/panels/DramaticPanel';
-import StickerPanel from './before/project/panels/StickerPanel';
-import ClipPanel from './before/project/panels/ClipPanel';
-import ClipSpeedPanel from './before/project/panels/ClipSpeedPanel';
-import ClipPlacementPanel from './before/project/panels/ClipPlacementPanel';
-import TransitionPanel from './before/project/panels/TransitionPanel';
-import GradePanel from './before/project/panels/GradePanel';
-import MusicPanel from './before/project/panels/MusicPanel';
+import { Choice, NumberField, Picker, Section, Slider, Toggle } from './project/ui';
+import { FILL_LABELS, FRAME_SEC, RATIO_LABELS, clockTenths, round2 } from './project/constants';
+import AddMenu, { type AddClip } from './project/AddMenu';
+import Divider from './project/Divider';
+import ExportCard, { type ExportStage } from './project/ExportCard';
+import InspectorHead from './project/InspectorHead';
+import { lengthOf } from './project/media';
+import LayerList from './project/LayerList';
+import StartScreen from './project/StartScreen';
+import { canRename, kindOf, layerLabel, type AddKind } from './project/kinds';
+import { NOTHING, selectionAfter } from './project/selection';
+import CaptionPanel from './project/panels/CaptionPanel';
+import BannerPanel from './project/panels/BannerPanel';
+import ZoomPanel from './project/panels/ZoomPanel';
+import TimeMachinePanel from './project/panels/TimeMachinePanel';
+import SketchPanel from './project/panels/SketchPanel';
+import type { Pen } from './project/panels/SketchPanel';
+import HighlighterPanel from './project/panels/HighlighterPanel';
+import DramaticPanel from './project/panels/DramaticPanel';
+import StickerPanel from './project/panels/StickerPanel';
+import ClipPanel from './project/panels/ClipPanel';
+import ClipSpeedPanel from './project/panels/ClipSpeedPanel';
+import ClipPlacementPanel from './project/panels/ClipPlacementPanel';
+import TransitionPanel from './project/panels/TransitionPanel';
+import GradePanel from './project/panels/GradePanel';
+import MusicPanel from './project/panels/MusicPanel';
 import type { MusicElement } from './music/types';
 import CropEditor from './transform/CropEditor';
 import { useHistory } from './project/useHistory';
@@ -133,47 +156,12 @@ import {
   deleteLibraryEntry,
 } from './project/persist';
 import { hashBlob, makeThumb } from './project/thumbnail';
-import LibraryBrowser from './before/project/LibraryBrowser';
+import LibraryBrowser from './project/LibraryBrowser';
 
 /** A fresh `prefix-…` id. One generator for every id minted in the editor
  *  (clips, clip sources, sticker/music media, layer + element clones). */
 function freshId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-}
-
-/** Icon-only button in the transport bar. Labelled via title + aria-label. */
-const TOOL_BTN = 'tool-btn px-2.5 py-1.5 rounded-md text-sm min-w-[34px]';
-
-/** One row in a toolbar dropdown (project menu, add-layer menu). */
-function MenuItem({
-  onClick,
-  disabled,
-  icon,
-  label,
-  hint,
-  danger,
-}: {
-  onClick: () => void;
-  disabled?: boolean;
-  icon: string;
-  label: string;
-  /** Trailing note — why a row is unavailable, or what it will actually do. */
-  hint?: string;
-  danger?: boolean;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`w-full flex items-center gap-2.5 px-3 py-2 text-left text-[13px] hover:bg-[var(--color-glass-hover)] disabled:opacity-35 disabled:cursor-not-allowed ${
-        danger ? 'text-[rgba(255,120,120,0.95)]' : ''
-      }`}
-    >
-      <span className="w-4 text-center" aria-hidden>{icon}</span>
-      <span className="truncate">{label}</span>
-      {hint && <span className="ml-auto pl-2 shrink-0 text-[10px] text-[var(--color-text-muted)]">{hint}</span>}
-    </button>
-  );
 }
 
 /** True when the key event is aimed at a text field, so editor shortcuts must
@@ -201,7 +189,6 @@ function findDramaticGap(spans: Span[], total: number, want: number): { start: n
 }
 
 type MediaKind = 'video' | 'image' | null;
-type ExportStage = 'idle' | 'recording' | 'preparing' | 'encoding' | 'done' | 'error';
 
 /** One immutable snapshot of the whole project, for the undo/redo history. */
 interface EditorSnapshot {
@@ -229,13 +216,13 @@ function isPlaceable(l: Layer | null | undefined): l is PlaceableLayer {
 }
 
 const GUIDE_TOGGLES: { key: keyof GuideSettings; label: string }[] = [
-  { key: 'centerH', label: 'Centre horizontally' },
-  { key: 'centerV', label: 'Centre vertically' },
-  { key: 'fitWidth', label: 'Fit to width' },
-  { key: 'fitHeight', label: 'Fit to height' },
-  { key: 'border', label: 'Snap to borders' },
-  { key: 'object', label: 'Snap to objects' },
-  { key: 'cursor', label: 'Snap to cursor' },
+  { key: 'centerH', label: 'Center Across' },
+  { key: 'centerV', label: 'Center Down' },
+  { key: 'fitWidth', label: 'Full Width' },
+  { key: 'fitHeight', label: 'Full Height' },
+  { key: 'border', label: 'Edges' },
+  { key: 'object', label: 'Other Layers' },
+  { key: 'cursor', label: 'Pointer' },
 ];
 
 const GUIDES_OFF: GuideSettings = {
@@ -253,63 +240,34 @@ const GUIDES_OFF: GuideSettings = {
 };
 
 const TIME_GUIDE_TOGGLES: { key: keyof GuideSettings; label: string }[] = [
-  { key: 'snapClips', label: 'Snap to clip edges' },
-  { key: 'snapElements', label: 'Snap to other elements' },
-  { key: 'snapPlayhead', label: 'Snap to playhead' },
-  { key: 'snapMarkers', label: 'Snap to markers' },
+  { key: 'snapClips', label: 'Clips' },
+  { key: 'snapElements', label: 'Other Layers' },
+  { key: 'snapPlayhead', label: 'Playhead' },
+  { key: 'snapMarkers', label: 'Markers' },
 ];
 
-type AddKind =
-  | 'banner'
-  | 'boil'
-  | 'typewriter'
-  | 'zoom'
-  | 'timemachine'
-  | 'sketch'
-  | 'highlighter'
-  | 'dramatic-normal'
-  | 'dramatic-inverse'
-  | 'dramatic-reflection'
-  | 'sticker-image'
-  | 'sticker-video'
-  | 'music';
-
-/** The add menu, grouped — thirteen flat rows of emoji were unscannable. */
-const ADD_GROUPS: { group: string; items: { kind: AddKind; label: string; icon: string }[] }[] = [
-  {
-    group: 'Text',
-    items: [
-      { kind: 'boil', label: 'Caption', icon: '💬' },
-      { kind: 'typewriter', label: 'Typewriter', icon: '⌨️' },
-      { kind: 'dramatic-normal', label: 'Dramatic word', icon: '🔠' },
-      { kind: 'dramatic-inverse', label: 'Inverse word', icon: '◱' },
-      { kind: 'dramatic-reflection', label: 'Reflection word', icon: '🔃' },
-      { kind: 'banner', label: 'Entrance banner', icon: '⚔️' },
-    ],
-  },
-  {
-    group: 'Media',
-    items: [
-      { kind: 'sticker-image', label: 'Image sticker', icon: '🖼️' },
-      { kind: 'sticker-video', label: 'Video sticker', icon: '🎬' },
-      { kind: 'music', label: 'Audio track', icon: '🎵' },
-    ],
-  },
-  {
-    group: 'Motion',
-    items: [
-      { kind: 'zoom', label: 'Zoom', icon: '🔍' },
-      { kind: 'timemachine', label: 'Time Machine', icon: '⏱️' },
-    ],
-  },
-  {
-    group: 'Drawing',
-    items: [
-      { kind: 'sketch', label: 'Sketch', icon: '✏️' },
-      { kind: 'highlighter', label: 'Highlighter', icon: '🖍️' },
-    ],
-  },
+/** A clip's settings, a tab at a time. A still has no speed, and no sound. */
+type ClipTab = 'clip' | 'speed' | 'sound' | 'color';
+const CLIP_TABS: { value: ClipTab; label: string }[] = [
+  { value: 'clip', label: 'Clip' },
+  { value: 'speed', label: 'Speed' },
+  { value: 'sound', label: 'Sound' },
+  { value: 'color', label: 'Color' },
 ];
+
+/** The shortest the timeline can be made, and the least it leaves the picture, px. */
+const TIMELINE_MIN = 136;
+const PICTURE_MIN = 210;
+
+/** Something worth saying, and whether it is still being said. */
+interface Notice {
+  text: string;
+  shown: boolean;
+  /** Counts up, so that saying the same thing twice is seen to be twice. */
+  n: number;
+}
+const noticeAfter = (was: Notice, text: string | null): Notice =>
+  text === null ? { ...was, shown: false } : { text, shown: true, n: was.n + 1 };
 
 /** Where an asset from the library is being inserted (decides filter + decode). */
 type LibraryIntent = 'clip' | 'sticker-image' | 'sticker-video' | 'music';
@@ -328,19 +286,22 @@ const LIBRARY_INTENT_ACCEPT: Record<LibraryIntent, string[]> = {
   music: ['audio'],
 };
 const LIBRARY_INTENT_TITLE: Record<LibraryIntent, string> = {
-  clip: 'Add a clip',
-  'sticker-image': 'Add an image sticker',
-  'sticker-video': 'Add a video sticker',
-  music: 'Add an audio track',
+  clip: 'Add a Clip',
+  'sticker-image': 'Add an Image Sticker',
+  'sticker-video': 'Add a Video Sticker',
+  music: 'Add Audio',
 };
 const LIBRARY_INTENT_EMPTY: Record<LibraryIntent, string> = {
-  clip: 'No saved clips yet. Upload one and it’ll appear here for reuse in any project.',
-  'sticker-image': 'No saved image stickers yet. Upload one and it’ll appear here for reuse.',
-  'sticker-video': 'No saved video stickers yet. Upload one and it’ll appear here for reuse.',
-  music: 'No saved audio yet. Upload a track and it’ll appear here for reuse in any project.',
+  clip: 'Every photo and video you add is kept here, to use again in other projects.',
+  'sticker-image': 'Every image you add is kept here, to use again in other projects.',
+  'sticker-video': 'Every video you add is kept here, to use again in other projects.',
+  music: 'All the audio you add is kept here, to use again in other projects.',
 };
 
 export default function VideoEditor() {
+  const active = useAppActive();
+  const { expanded } = useSettings();
+
   // ---- media ----
   const [currentSec, setCurrentSec] = useState(0); // OUTPUT seconds
 
@@ -365,7 +326,11 @@ export default function VideoEditor() {
   const [pen, setPen] = useState<Pen>({ color: '#ff4d4d', width: 0.02, smoothness: 0.8 });
 
   // ---- selection / editing ----
-  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
+  const [selection, select] = useReducer(selectionAfter, NOTHING);
+  const selectedLayerId = selection.layer;
+  const selectedClipId = selection.clip;
+  /** Index of the clip whose way IN is selected. */
+  const selectedBoundary = selection.cut;
   const [selectedAttachmentId, setSelectedAttachmentId] = useState<string | null>(null);
   /** Extra placeable ids co-selected for group move (raw; includes the primary). */
   const [groupIds, setGroupIds] = useState<string[]>([]);
@@ -375,53 +340,26 @@ export default function VideoEditor() {
   const [selectedZoomKfId, setSelectedZoomKfId] = useState<string | null>(null);
   const [selectedSpeedIdx, setSelectedSpeedIdx] = useState<number | null>(null);
   const [editingZoom, setEditingZoom] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
   /** Live preview play/pause state (reflects the compositor's actual playback). */
   const [isPlaying, setIsPlaying] = useState(false);
-  /** In-app full-screen (breaks out of the iPad frame + dock). Transient view state. */
-  const [fullscreen, setFullscreen] = useState(false);
   /** Find & Replace panel (Cmd/Ctrl+F) open state. */
   const [findOpen, setFindOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
 
   // ---- ui ----
   const [showSafeZones, setShowSafeZones] = useState(true);
-  /** True while a file is being dragged over the upload / preview drop zone. */
-  const [dragOver, setDragOver] = useState(false);
   const [guidesOn, setGuidesOn] = useState(true);
   const [guideSettings, setGuideSettings] = useState<GuideSettings>(DEFAULT_GUIDES);
-  const [gearOpen, setGearOpen] = useState(false);
   const [guideLines, setGuideLines] = useState<Guide[]>([]);
-  /** Header "Project" menu (save / load / clear the autosave). */
-  const [projectMenuOpen, setProjectMenuOpen] = useState(false);
-  /** True while any toolbar dropdown is open. A ref because the other keyboard
-   *  handlers must see the CURRENT value: this effect's Escape runs first and
-   *  clears the state, and a stale closure would let Escape both close the menu
-   *  and (say) drop out of full screen in one press. */
-  const menuOpenRef = useRef(false);
-  menuOpenRef.current = addOpen || gearOpen || projectMenuOpen;
-
-  // One outside-click rule for every toolbar dropdown: a pointerdown that lands
-  // outside any [data-menu] wrapper closes them all. Escape does the same.
-  useEffect(() => {
-    const closeAll = () => {
-      setAddOpen(false);
-      setGearOpen(false);
-      setProjectMenuOpen(false);
-    };
-    const onDown = (e: PointerEvent) => {
-      if (!(e.target as HTMLElement | null)?.closest?.('[data-menu]')) closeAll();
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeAll();
-    };
-    window.addEventListener('pointerdown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('pointerdown', onDown);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, []);
+  /** How much of the timeline is spread across it: 1 is all of it. */
+  const [timelineZoom, setTimelineZoom] = useState(1);
+  /** What it was dragged to; nothing until it has been. */
+  const [timelineHeight, setTimelineHeight] = useState<number | null>(null);
+  /** Whether the inspector is showing. Until someone says, that is up to the CSS:
+   *  it does if there is room beside everything else. */
+  const [inspecting, setInspecting] = useState<boolean | null>(null);
+  const [clipTab, setClipTab] = useState<ClipTab>('clip');
+  const root = useRef<HTMLDivElement>(null);
 
   // ---- undo / redo history (stable wrappers; the engine is created below) ----
   const historyRef = useRef<HistoryApi | null>(null);
@@ -431,13 +369,8 @@ export default function VideoEditor() {
   /** Layer id pending a delete confirmation, else null. */
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  /** Layer id being renamed inline in the Layers list (double-click), else null. */
-  const [renamingLayerId, setRenamingLayerId] = useState<string | null>(null);
-  const [renameLayerText, setRenameLayerText] = useState('');
-  const renameLayerRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (renamingLayerId) renameLayerRef.current?.select();
-  }, [renamingLayerId]);
+  /** Asking whether to put this video away and start another. */
+  const [startingOver, setStartingOver] = useState(false);
 
   /** Autosave indicator: 'idle' (nothing pending), 'saving' (write in flight), 'saved'. */
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
@@ -445,11 +378,19 @@ export default function VideoEditor() {
   // ---- export ----
   const [stage, setStage] = useState<ExportStage>('idle');
   const [progress, setProgress] = useState(0);
-  const [status, setStatus] = useState('Upload a photo or video, then add layers with “+ Add”.');
+  const [notice, say] = useReducer(noticeAfter, { text: '', shown: false, n: 0 });
+  useEffect(() => {
+    if (!notice.shown) return;
+    const id = setTimeout(() => say(null), 3200);
+    return () => clearTimeout(id);
+  }, [notice]);
   // Transient note when a banner edit was clamped to avoid a freeze/warp overlap.
   const [bannerConflict, setBannerConflict] = useState<string | null>(null);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [downloadName, setDownloadName] = useState('camera.mp4');
+  const busy = stage !== 'idle';
+  /** From starting to export until the video has been dealt with. */
+  const exporting = busy || downloadUrl !== null;
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const compRef = useRef<Compositor | null>(null);
@@ -481,12 +422,9 @@ export default function VideoEditor() {
   /** Hidden file inputs used to pick sticker media on demand. */
   const stickerImageInput = useRef<HTMLInputElement>(null);
   const stickerVideoInput = useRef<HTMLInputElement>(null);
-  /** Sticker layer currently in crop mode (double-clicked), else null. */
-  const [croppingId, setCroppingId] = useState<string | null>(null);
-  /** Selected base clip (its transform widget + placement / audio / colour panels). */
-  const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
-  /** Base clip currently in crop mode (double-clicked), else null. */
-  const [cropClipId, setCropClipId] = useState<string | null>(null);
+  /** The sticker being cropped (double-clicked), or the clip, if either is. */
+  const croppingId = selection.crop ? selectedLayerId : null;
+  const cropClipId = selection.crop ? selectedClipId : null;
   /** Size/rotation reference captured when a text-layer transform grab starts. */
   const textGrab = useRef<{ id: string; sizeScale: number; w: number } | null>(null);
   /** Group-move gesture: ids + each layer's origin (x,y) captured at grab. */
@@ -561,21 +499,32 @@ export default function VideoEditor() {
 
   // Base clips as OUTPUT-time extents (warped) for the timeline clip lane. Clips
   // may overlap, so these come from the shared layout rather than a running sum.
-  const clipExtents = useMemo<ClipExtent[]>(
-    () =>
-      layoutClips(clips).map((p) => ({
+  const clipExtents = useMemo<ClipExtent[]>(() => {
+    const at = (base: number) => (warp ? warp.outputAt(base) : base);
+    return layoutClips(clips).map((p) => {
+      const window = windowAt(clips, p.index);
+      return {
         id: p.clip.id,
         srcId: p.clip.srcId,
         name: p.clip.name,
         kind: p.clip.kind,
         inSec: p.clip.in,
         outSec: p.clip.out,
-        start: warp ? warp.outputAt(p.start) : p.start,
-        end: warp ? warp.outputAt(p.end) : p.end,
+        start: at(p.start),
+        end: at(p.end),
         z: clipZ(p.clip, p.index),
-      })),
-    [clips, warp],
-  );
+        speed: clipSpeed(p.clip),
+        muted: p.clip.muted === true,
+        cut: isSequenceEdge(clips, p.index)
+          ? {
+              kind: transitionAt(clips, p.index).kind,
+              from: at(window?.start ?? p.start),
+              to: at(window?.end ?? p.start),
+            }
+          : null,
+      };
+    });
+  }, [clips, warp]);
 
   // Unique clip-boundary times (OUTPUT seconds) for temporal snapping.
   const clipEdges = useMemo(() => {
@@ -588,6 +537,7 @@ export default function VideoEditor() {
   }, [clipExtents]);
 
   const getClipBlob = useCallback((srcId: string) => clipBlobs.current.get(srcId), []);
+  const getMusicBlob = useCallback((srcId: string) => musicBlobs.current.get(srcId), []);
 
   // Preload fonts up front so switching pools / drawing never falls back.
   useEffect(() => {
@@ -621,14 +571,6 @@ export default function VideoEditor() {
     };
   }, []);
 
-  // Callback ref for the preview canvas. Toggling full screen swaps the wrapper
-  // (IpadFrame ↔ full-screen div), which remounts the <canvas> to a new DOM node;
-  // re-point the (long-lived) compositor at it so it keeps drawing to what's shown.
-  const attachCanvas = useCallback((node: HTMLCanvasElement | null) => {
-    canvasRef.current = node;
-    if (node) compRef.current?.setCanvas(node);
-  }, []);
-
   useEffect(() => {
     const urls = objectUrls.current;
     return () => urls.forEach((u) => URL.revokeObjectURL(u));
@@ -638,31 +580,60 @@ export default function VideoEditor() {
    *  edit a lock must stop, so it is checked before the dialog even opens. */
   const requestDelete = useCallback((id: string) => {
     if (projectRef.current.layers.find((l) => l.id === id)?.locked) {
-      setStatus('That layer is locked — unlock it in Layers (🔒) to delete it.');
+      say('It’s locked. Unlock it to delete it.');
       return;
     }
     setConfirmDeleteId(id);
   }, []);
 
-  // ---- keyboard: undo / redo + delete the selected layer ----
+  const setEditingZoomBoth = (v: boolean) => {
+    editingRef.current = v;
+    setEditingZoom(v);
+  };
+  const clearZoomEdit = useCallback(() => {
+    setEditingZoomBoth(false);
+    setSelectedZoomKfId(null);
+    compRef.current?.exitEdit();
+  }, []);
+
+  /** Nothing selected, and nothing half done to it either. */
+  const deselect = useCallback(() => {
+    select(NOTHING);
+    setSelectedAttachmentId(null);
+    setSelectedSpeedIdx(null);
+    setGroupIds([]);
+    if (editingRef.current) clearZoomEdit();
+  }, [clearZoomEdit]);
+
+  // ---- cross-project asset library ----
+  const [library, setLibrary] = useState<LibraryEntry[]>([]);
+  /** Which insertion intent the library browser is open for, or null when closed. */
+  const [libraryOpen, setLibraryOpen] = useState<LibraryIntent | null>(null);
+
+  /** Whether keys are for the editor: it is in front, and nothing is over it. */
+  const listening =
+    active && !exporting && !libraryOpen && !helpOpen && !confirmDeleteId && !startingOver;
+
+  // ---- keyboard: undo / redo, delete, and the ways into other panels ----
   useEffect(() => {
+    if (!listening) return;
     const onKey = (e: KeyboardEvent) => {
-      if (confirmDeleteId) return; // the delete-confirm dialog owns the keyboard
       const editable = isEditableTarget(e);
       const mod = hasMod(e);
 
-      // An open toolbar menu owns the first Escape; crop mode gets the next one.
-      if (e.key === 'Escape' && (croppingId || cropClipId) && !menuOpenRef.current) {
+      // Out of cropping first, and then out of having anything selected.
+      if (e.key === 'Escape') {
+        if (editable) return;
         e.preventDefault();
-        setCroppingId(null);
-        setCropClipId(null);
+        if (selection.crop) select({ crop: false });
+        else deselect();
         return;
       }
 
       // Cmd/Ctrl+F opens Find & Replace (caption text). Suppressed inside text
       // fields so the browser's native in-field find is left untouched.
       if (mod && (e.key === 'f' || e.key === 'F')) {
-        if (editable) return;
+        if (editable || projectRef.current.clips.length === 0) return;
         e.preventDefault();
         setFindOpen(true);
         return;
@@ -687,19 +658,10 @@ export default function VideoEditor() {
         redo();
         return;
       }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && !editable && selectedLayerId) {
-        e.preventDefault();
-        requestDelete(selectedLayerId);
-      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo, selectedLayerId, confirmDeleteId, croppingId, cropClipId, requestDelete]);
-
-  const setEditingZoomBoth = (v: boolean) => {
-    editingRef.current = v;
-    setEditingZoom(v);
-  };
+  }, [listening, undo, redo, selection.crop, deselect]);
 
   // ---- undo / redo engine (whole-project snapshots) ----
   const snapshot: EditorSnapshot = useMemo(
@@ -728,10 +690,11 @@ export default function VideoEditor() {
     setSelectedAttachmentId(null);
     setGroupIds((g) => g.filter((id) => s.layers.some((l) => l.id === id)));
     setSelectedMarkerId((cur) => (cur && s.markers.some((m) => m.id === cur) ? cur : null));
-    setSelectedLayerId((cur) => (cur && s.layers.some((l) => l.id === cur) ? cur : null));
-    setCroppingId((cur) => (cur && s.layers.some((l) => l.id === cur) ? cur : null));
-    setSelectedClipId((cur) => (cur && s.clips.some((c) => c.id === cur) ? cur : null));
-    setCropClipId((cur) => (cur && s.clips.some((c) => c.id === cur) ? cur : null));
+    select((now) => ({
+      layer: s.layers.some((l) => l.id === now.layer) ? now.layer : null,
+      clip: s.clips.some((c) => c.id === now.clip) ? now.clip : null,
+      cut: now.cut !== null && now.cut < s.clips.length ? now.cut : null,
+    }));
   }, []);
   const snapshotEqual = useCallback(
     (a: EditorSnapshot, b: EditorSnapshot) =>
@@ -756,11 +719,6 @@ export default function VideoEditor() {
   useEffect(() => {
     historyRef.current = history;
   }, [history]);
-
-  // ---- cross-project asset library ----
-  const [library, setLibrary] = useState<LibraryEntry[]>([]);
-  /** Which insertion intent the library browser is open for, or null when closed. */
-  const [libraryOpen, setLibraryOpen] = useState<LibraryIntent | null>(null);
 
   const refreshLibrary = useCallback(async () => {
     try {
@@ -806,9 +764,7 @@ export default function VideoEditor() {
   // sequence, under a FRESH srcId. No library side effects — reused both by a new
   // upload (onFile) and by inserting a copy from the asset library.
   const ingestClipBlob = useCallback(
-    (blob: Blob, name: string) => {
-      const c = compRef.current;
-      if (!c) return;
+    async (blob: Blob, name: string): Promise<void> => {
       const url = URL.createObjectURL(blob);
       objectUrls.current.push(url);
       setDownloadUrl(null);
@@ -818,11 +774,6 @@ export default function VideoEditor() {
       const append = (clip: VideoClip) => {
         sealDiscrete();
         setClips((cs) => [...cs, clip]);
-        setStatus(
-          clip.kind === 'video'
-            ? 'Clip added. Add more clips, add layers with “+”, then Export.'
-            : 'Photo added. Add more clips or add layers with “+”.',
-        );
       };
 
       if (blob.type.startsWith('video')) {
@@ -833,56 +784,56 @@ export default function VideoEditor() {
         video.crossOrigin = 'anonymous';
         // Paint the opening frame as soon as it decodes (metadata alone isn't enough).
         video.addEventListener('loadeddata', () => compRef.current?.renderStatic(), { once: true });
-        video.addEventListener('loadedmetadata', () => {
-          const srcId = freshId('clipsrc');
-          clipMedia.current.set(srcId, video);
-          clipBlobs.current.set(srcId, blob);
-          append(
-            createClip({
-              srcId,
-              kind: 'video',
-              name,
-              srcDuration: video.duration,
-              w: video.videoWidth,
-              h: video.videoHeight,
-            }),
-          );
+        await new Promise((resolve, reject) => {
+          video.onloadedmetadata = resolve;
+          video.onerror = reject;
         });
-      } else if (blob.type.startsWith('image')) {
+        const srcId = freshId('clipsrc');
+        clipMedia.current.set(srcId, video);
+        clipBlobs.current.set(srcId, blob);
+        append(
+          createClip({
+            srcId,
+            kind: 'video',
+            name,
+            srcDuration: await lengthOf(video),
+            w: video.videoWidth,
+            h: video.videoHeight,
+          }),
+        );
+      } else {
         const image = new Image();
-        image.onload = () => {
-          const srcId = freshId('clipsrc');
-          clipMedia.current.set(srcId, image);
-          clipBlobs.current.set(srcId, blob);
-          append(
-            createClip(
-              { srcId, kind: 'image', name, srcDuration: 0, w: image.naturalWidth, h: image.naturalHeight },
-              { out: imageDuration },
-            ),
-          );
-        };
         image.src = url;
+        await image.decode();
+        const srcId = freshId('clipsrc');
+        clipMedia.current.set(srcId, image);
+        clipBlobs.current.set(srcId, blob);
+        append(
+          createClip(
+            { srcId, kind: 'image', name, srcDuration: 0, w: image.naturalWidth, h: image.naturalHeight },
+            { out: imageDuration },
+          ),
+        );
       }
     },
     [imageDuration, sealDiscrete],
   );
 
-  const onFile = useCallback(
-    (file: File) => {
-      const name = file.name.replace(/\.[^./\\]+$/, '') || 'Clip';
-      ingestClipBlob(file, name);
-      if (file.type.startsWith('video')) void saveUploadToLibrary(file, name, 'video');
-      else if (file.type.startsWith('image')) void saveUploadToLibrary(file, name, 'image');
+  /** One after another, so that they go in in the order they were given. */
+  const onFiles = useCallback(
+    async (files: File[]) => {
+      for (const file of files) {
+        const name = file.name.replace(/\.[^./\\]+$/, '') || 'Clip';
+        try {
+          await ingestClipBlob(file, name);
+          void saveUploadToLibrary(file, name, file.type.startsWith('video') ? 'video' : 'image');
+        } catch {
+          say(`“${file.name}” is in a format this browser can’t open.`);
+        }
+      }
     },
     [ingestClipBlob, saveUploadToLibrary],
   );
-
-  const onDragOverFiles = useCallback((e: React.DragEvent) => {
-    if (Array.from(e.dataTransfer.types).includes('Files')) {
-      e.preventDefault();
-      setDragOver(true);
-    }
-  }, []);
 
   // ---- J/K/L shuttle transport state (declared early so play/pause/seek can
   //      halt it; the transport logic itself lives after the playback block) ----
@@ -920,8 +871,6 @@ export default function VideoEditor() {
 
   // ---- clip sequence management ----
   const selectedClip = clips.find((c) => c.id === selectedClipId) ?? null;
-  /** Selected clip BOUNDARY (index of the incoming clip) whose transition is being edited. */
-  const [selectedBoundary, setSelectedBoundary] = useState<number | null>(null);
 
   /** Base-sequence start time of each clip (for scrubbing to a clip's head). */
   const clipStarts = useMemo(() => layoutClips(clips).map((p) => p.start), [clips]);
@@ -938,17 +887,27 @@ export default function VideoEditor() {
 
   const selectClip = useCallback(
     (id: string) => {
-      setSelectedClipId((cur) => {
-        if (cur !== id) setCropClipId(null); // leave crop mode when switching clips
-        return id;
-      });
-      // A clip and a layer both own a transform widget, so selection is exclusive.
-      setSelectedLayerId(null);
+      select({ clip: id });
       setSelectedAttachmentId(null);
-      const i = clips.findIndex((c) => c.id === id);
-      if (i >= 0) seekTo(Math.min(clipStarts[i] + 0.001, timelineDuration));
+      if (editingRef.current) clearZoomEdit();
+      // Go to it, unless it is already what is showing: the playhead may have been
+      // put just where it is to split this very clip.
+      const at = clipExtents.find((c) => c.id === id);
+      if (at && (currentSec < at.start || currentSec >= at.end)) seekTo(at.start + 0.001);
     },
-    [clips, clipStarts, seekTo, timelineDuration],
+    [clipExtents, currentSec, seekTo, clearZoomEdit],
+  );
+
+  const selectCut = useCallback(
+    (index: number) => {
+      select({ cut: index });
+      setSelectedAttachmentId(null);
+      if (editingRef.current) clearZoomEdit();
+      // To the middle of it, which is where there is the most of it to see.
+      const at = clipExtents[index];
+      if (at) seekTo(at.start);
+    },
+    [clipExtents, seekTo, clearZoomEdit],
   );
 
   const reorderClip = useCallback(
@@ -973,23 +932,32 @@ export default function VideoEditor() {
         if (gone) forgetWaveform(gone.srcId);
         return cs.filter((c) => c.id !== id);
       });
-      setSelectedClipId((cur) => (cur === id ? null : cur));
+      select((now) => (now.clip === id ? NOTHING : {}));
     },
     [sealDiscrete],
   );
 
-  /** Trim a clip's in/out (SOURCE seconds), clamped to the media + min length. */
-  const trimClip = useCallback((id: string, patch: { in?: number; out?: number }) => {
+  /** Trim a clip's in/out (SOURCE seconds), clamped to the media + min length. One
+   *  that is frozen has a `hold` to change instead. */
+  const trimClip = useCallback((id: string, patch: { in?: number; out?: number; hold?: number }) => {
     setClips((cs) =>
       cs.map((c) => {
         if (c.id !== id) return c;
+        if (patch.hold !== undefined) return { ...c, hold: clampHold(patch.hold) };
         const still = isStill(c);
         const max = still ? IMAGE_CLIP_MAX : c.srcDuration;
         let inP = still ? 0 : patch.in ?? c.in; // a still has no in-point
         let outP = patch.out ?? c.out;
         inP = Math.max(0, Math.min(inP, max - MIN_CLIP_LEN));
         outP = Math.max(inP + MIN_CLIP_LEN, Math.min(outP, max));
-        return { ...c, in: inP, out: outP };
+        // One with a place of its own has its START moved by this, not its end.
+        const moved = c.baseStart !== undefined && !isFrozen(c) ? (inP - c.in) / clipSpeed(c) : 0;
+        return {
+          ...c,
+          in: inP,
+          out: outP,
+          ...(moved && { baseStart: Math.max(0, (c.baseStart ?? 0) + moved) }),
+        };
       }),
     );
   }, []);
@@ -1091,7 +1059,7 @@ export default function VideoEditor() {
   /** Restore a clip to the untouched full-frame default (no transform, no crop). */
   const resetClipPlacement = useCallback(
     (id: string) => {
-      setCropClipId((c) => (c === id ? null : c));
+      select({ crop: false });
       editClip(id, { transform: undefined, crop: undefined }, true);
     },
     [editClip],
@@ -1112,8 +1080,8 @@ export default function VideoEditor() {
   /**
    * Drop every pin, restoring the strict back-to-back sequence. Pinned clips keep
    * their own times through a reorder (that is the point of pinning them), so this
-   * is the way back to a plain sequential layout — and the way to make the clip
-   * strip's reorder move clips in time again.
+   * is the way back to a plain sequential layout — and the way to make reordering
+   * move clips in time again.
    */
   const reflowClips = useCallback(() => {
     sealDiscrete();
@@ -1166,7 +1134,7 @@ export default function VideoEditor() {
     [sealDiscrete],
   );
 
-  /** Duration-only edit (the chip drag) — streamed, so the history coalesces it. */
+  /** Duration-only edit (dragging the cut) — streamed, so the history coalesces it. */
   const setTransitionDur = useCallback(
     (index: number, dur: number) => {
       setClips((cs) => {
@@ -1197,8 +1165,7 @@ export default function VideoEditor() {
     sealDiscrete();
     const clip = createBlankClip(BLANK_CLIP_LEN);
     setClips((cs) => [...cs, clip]);
-    setSelectedClipId(clip.id);
-    setStatus('Blank clip added — set its length on the strip, or crossfade into it to fade to black.');
+    select({ clip: clip.id });
   }, [sealDiscrete]);
 
   // ---- clip duplicate / copy / paste ----
@@ -1241,10 +1208,10 @@ export default function VideoEditor() {
 
   /** Insert a copy of `src` right after `afterId` (or at the end), and select it. */
   const insertClipCopy = useCallback(
-    (src: VideoClip, afterId: string | null, failMsg: string) => {
+    (src: VideoClip, afterId: string | null) => {
       const clone = cloneClipWithMedia(src);
       if (!clone) {
-        setStatus(failMsg);
+        say('The original of that clip is no longer here to copy.');
         return;
       }
       sealDiscrete();
@@ -1254,7 +1221,7 @@ export default function VideoEditor() {
         next.splice(j < 0 ? cs.length : j + 1, 0, clone);
         return next;
       });
-      setSelectedClipId(clone.id);
+      select({ clip: clone.id });
     },
     [cloneClipWithMedia, sealDiscrete],
   );
@@ -1262,9 +1229,7 @@ export default function VideoEditor() {
   const duplicateClip = useCallback(
     (id: string) => {
       const src = clips.find((c) => c.id === id);
-      if (!src) return;
-      insertClipCopy(src, id, 'Cannot duplicate: source media unavailable.');
-      setStatus('Clip duplicated.');
+      if (src) insertClipCopy(src, id);
     },
     [clips, insertClipCopy],
   );
@@ -1274,16 +1239,13 @@ export default function VideoEditor() {
       const c = clips.find((x) => x.id === id);
       if (!c) return;
       clipClipboard.current = c;
-      setStatus('Clip copied — paste with ⌘/Ctrl+V.');
+      say('Copied');
     },
     [clips],
   );
 
   const pasteClip = useCallback(() => {
-    const src = clipClipboard.current;
-    if (!src) return;
-    insertClipCopy(src, selectedClipId, 'Cannot paste: the copied clip’s media is no longer available.');
-    setStatus('Clip pasted.');
+    if (clipClipboard.current) insertClipCopy(clipClipboard.current, selectedClipId);
   }, [insertClipCopy, selectedClipId]);
 
   /**
@@ -1301,7 +1263,7 @@ export default function VideoEditor() {
     if (idx < 0) return;
     const parts = splitClip(clips[idx], info.local);
     if (!parts) {
-      setStatus('Move the playhead further into the clip to split it (needs room on both sides).');
+      say('Move the playhead further into the clip to split it.');
       return;
     }
     sealDiscrete();
@@ -1313,11 +1275,8 @@ export default function VideoEditor() {
       return next;
     });
     // Select the trailing half so the fresh cut is the visible selection.
-    setSelectedClipId(parts[1].id);
+    select({ clip: parts[1].id });
   }, [clips, sealDiscrete]);
-
-  // The clip-strip "+ Clip" tile opens the library browser (Upload new + reuse).
-  const addClipClick = useCallback(() => setLibraryOpen('clip'), []);
 
   const midOfCaption = useCallback((el: CaptionEl): number => {
     if (el.kind === 'boil') return (el.start + el.end) / 2;
@@ -1334,15 +1293,8 @@ export default function VideoEditor() {
     return Math.min(prevEnd, Math.max(0, total - 0.5));
   }, [layers, mediaKind, timelineDuration]);
 
-  const clearZoomEdit = useCallback(() => {
-    setEditingZoomBoth(false);
-    setSelectedZoomKfId(null);
-    compRef.current?.exitEdit();
-  }, []);
-
   const addLayer = useCallback(
     (kind: AddKind) => {
-      setAddOpen(false);
       if (!mediaKind) return;
       // Stickers / music need media first — open the asset-library browser, which
       // offers "Upload new" alongside previously-used assets to reuse.
@@ -1363,7 +1315,7 @@ export default function VideoEditor() {
       if (kind === 'zoom' || kind === 'timemachine') {
         const track = kind === 'zoom' ? zoomLayer(projectRef.current) : timeMachineLayer(projectRef.current);
         if (track?.locked) {
-          setStatus(`${track.name} is locked — unlock it in Layers (🔒) to add to it.`);
+          say(`${track.name} is locked. Unlock it to add to it.`);
           return;
         }
       }
@@ -1389,36 +1341,30 @@ export default function VideoEditor() {
         const layer = createBannerLayer(z, { freeze: fit.freeze });
         setLayers((ls) => [...ls, layer]);
         clearZoomEdit();
-        setSelectedLayerId(layer.id);
+        select({ layer: layer.id });
         setSelectedAttachmentId(null);
         setBannerConflict(null);
         seekTo(bannerPreviewTime(layer));
         return;
       }
       if (kind === 'zoom') {
-        // Zoom is a single crop track. First "+" creates the (empty) track; a later
-        // "+" drops another keyframe on the SAME track at the playhead, ready to edit.
-        const existingZoom = zoomLayer(projectRef.current);
-        if (existingZoom) {
-          const total = mediaKind === 'video' ? timelineDuration : Math.max(timelineDuration, 6);
-          const start = Math.max(0, Math.min(currentSec, Math.max(0, total - 0.5)));
-          const kfDur = 1;
-          const kf = createZoom({ start, duration: kfDur, rect: { x: 0.15, y: 0.15, w: 0.7, h: 0.7 } });
-          setLayers((ls) => ls.map((l) => (l.id === existingZoom.id && l.kind === 'zoom' ? { ...l, keyframes: [...l.keyframes, kf] } : l)));
-          setSelectedLayerId(existingZoom.id);
-          setSelectedAttachmentId(null);
-          setSelectedZoomKfId(kf.id);
-          setEditingZoomBoth(true);
-          const landing = Math.min(start + kfDur, total);
-          compRef.current?.editZoomAt(landing);
-          setCurrentSec(landing);
-          return;
-        }
-        const layer = createZoomLayer(z);
-        setLayers((ls) => [...ls, layer]);
-        setSelectedLayerId(layer.id);
+        // Zoom is a single crop track, made by the first "+". Every "+" then puts a
+        // keyframe on it at the playhead, ready to be told what to zoom in on.
+        const track = zoomLayer(projectRef.current) ?? createZoomLayer(z);
+        const total = mediaKind === 'video' ? timelineDuration : Math.max(timelineDuration, 6);
+        const start = Math.max(0, Math.min(currentSec, Math.max(0, total - 0.5)));
+        const kf = createZoom({ start, duration: 1, rect: defaultZoomRect(srcDims.w, srcDims.h, ratio) });
+        const next = { ...track, keyframes: [...track.keyframes, kf] };
+        setLayers((ls) =>
+          ls.some((l) => l.id === track.id) ? ls.map((l) => (l.id === track.id ? next : l)) : [...ls, next],
+        );
+        select({ layer: track.id });
         setSelectedAttachmentId(null);
-        setSelectedZoomKfId(null);
+        setSelectedZoomKfId(kf.id);
+        setEditingZoomBoth(true);
+        const landing = Math.min(start + kf.duration, total);
+        compRef.current?.editZoomAt(landing);
+        setCurrentSec(landing);
         return;
       }
       if (kind === 'timemachine') {
@@ -1432,7 +1378,7 @@ export default function VideoEditor() {
           const speed = clampSpeed(speedAt(t, existingTm.points));
           setLayers((ls) => ls.map((l) => (l.id === existingTm.id && l.kind === 'timemachine' ? { ...l, points: [...l.points, { t, speed }] } : l)));
           clearZoomEdit();
-          setSelectedLayerId(existingTm.id);
+          select({ layer: existingTm.id });
           setSelectedAttachmentId(null);
           setSelectedSpeedIdx(existingTm.points.length);
           seekTo(t);
@@ -1441,7 +1387,7 @@ export default function VideoEditor() {
         const layer = createTimeMachineLayer(z);
         setLayers((ls) => [...ls, layer]);
         clearZoomEdit();
-        setSelectedLayerId(layer.id);
+        select({ layer: layer.id });
         setSelectedAttachmentId(null);
         setSelectedSpeedIdx(null);
         return;
@@ -1452,7 +1398,7 @@ export default function VideoEditor() {
         layer.el.start = staggerStart();
         setLayers((ls) => [...ls, layer]);
         clearZoomEdit();
-        setSelectedLayerId(layer.id);
+        select({ layer: layer.id });
         setSelectedAttachmentId(null);
         seekTo(layer.el.start + Math.min(0.3, layer.el.freezeDur / 2));
         return;
@@ -1462,7 +1408,7 @@ export default function VideoEditor() {
         layer.el.start = staggerStart();
         setLayers((ls) => [...ls, layer]);
         clearZoomEdit();
-        setSelectedLayerId(layer.id);
+        select({ layer: layer.id });
         setSelectedAttachmentId(null);
         seekTo(layer.el.start + Math.min(0.5, layer.el.duration / 2));
         return;
@@ -1473,14 +1419,14 @@ export default function VideoEditor() {
         // Words never overlap in time — drop the new one into the first free gap.
         const gap = findDramaticGap(dramaticSpans(projectRef.current.layers), timelineDuration, 2);
         if (!gap) {
-          setStatus('No free space on the timeline for another word — shorten or remove one first.');
+          say('There’s no room for another word. Shorten one, or remove it.');
           return;
         }
         const word = createDramaticWord({ mode, start: gap.start, duration: gap.duration });
         const layer = createDramaticLayer(z, mode, word);
         setLayers((ls) => [...ls, layer]);
         clearZoomEdit();
-        setSelectedLayerId(layer.id);
+        select({ layer: layer.id });
         setSelectedAttachmentId(null);
         seekTo(word.start + Math.min(0.5, word.duration / 2));
         return;
@@ -1499,11 +1445,11 @@ export default function VideoEditor() {
       }
       setLayers((ls) => [...ls, layer]);
       clearZoomEdit();
-      setSelectedLayerId(layer.id);
+      select({ layer: layer.id });
       setSelectedAttachmentId(null);
       seekTo(midOfCaption(layer.el));
     },
-    [mediaKind, duration, out, timelineDuration, currentSec, staggerStart, clearZoomEdit, seekTo, midOfCaption, bannerPreviewTime, sealDiscrete, boilPool, normalize],
+    [mediaKind, duration, out, timelineDuration, currentSec, staggerStart, clearZoomEdit, seekTo, midOfCaption, bannerPreviewTime, sealDiscrete, boilPool, normalize, srcDims.w, srcDims.h, ratio],
   );
 
   /** Fit a source-aspect box into ~40% of the frame, centred (out-normalised). */
@@ -1537,7 +1483,7 @@ export default function VideoEditor() {
       layer.el.start = staggerStart();
       setLayers((ls) => [...ls, layer]);
       clearZoomEdit();
-      setSelectedLayerId(layer.id);
+      select({ layer: layer.id });
       setSelectedAttachmentId(null);
       seekTo(layer.el.start + Math.min(0.5, layer.el.hold / 2));
     },
@@ -1558,7 +1504,7 @@ export default function VideoEditor() {
           stickerMedia.current.set(srcId, img);
           addStickerLayer('image', srcId, img.naturalWidth, img.naturalHeight, 0);
         };
-        img.onerror = () => setStatus('Could not load that image.');
+        img.onerror = () => say('That image couldn’t be opened.');
         img.src = url;
       } else {
         const v = document.createElement('video');
@@ -1567,11 +1513,11 @@ export default function VideoEditor() {
         v.loop = true;
         v.playsInline = true;
         v.preload = 'auto';
-        v.addEventListener('loadedmetadata', () => {
+        v.addEventListener('loadedmetadata', async () => {
           stickerMedia.current.set(srcId, v);
-          addStickerLayer('video', srcId, v.videoWidth, v.videoHeight, v.duration || 0);
+          addStickerLayer('video', srcId, v.videoWidth, v.videoHeight, await lengthOf(v));
         });
-        v.addEventListener('error', () => setStatus('Could not load that video.'));
+        v.addEventListener('error', () => say('That video couldn’t be opened.'));
       }
     },
     [addStickerLayer],
@@ -1600,9 +1546,8 @@ export default function VideoEditor() {
       const layer = createMusicLayer(z, { srcId, name, srcDuration }, start);
       setLayers((ls) => [...ls, layer]);
       clearZoomEdit();
-      setSelectedLayerId(layer.id);
+      select({ layer: layer.id });
       setSelectedAttachmentId(null);
-      setSelectedClipId(null);
     },
     [sealDiscrete, currentSec, timelineDuration, clearZoomEdit],
   );
@@ -1619,13 +1564,13 @@ export default function VideoEditor() {
       a.src = url;
       a.preload = 'auto';
       a.crossOrigin = 'anonymous';
-      const onReady = () => {
+      const onReady = async () => {
         a.removeEventListener('loadedmetadata', onReady);
         musicMedia.current.set(srcId, a);
-        addMusicLayer(srcId, name, a.duration || 0);
+        addMusicLayer(srcId, name, await lengthOf(a));
       };
       a.addEventListener('loadedmetadata', onReady);
-      a.addEventListener('error', () => setStatus('Could not load that audio file.'));
+      a.addEventListener('error', () => say('That audio couldn’t be opened.'));
     },
     [addMusicLayer],
   );
@@ -1672,12 +1617,12 @@ export default function VideoEditor() {
   const libraryUploadFile = useCallback(
     (intent: LibraryIntent, file: File) => {
       setLibraryOpen(null);
-      if (intent === 'clip') onFile(file);
+      if (intent === 'clip') void onFiles([file]);
       else if (intent === 'sticker-image') onStickerFile(file, 'image');
       else if (intent === 'sticker-video') onStickerFile(file, 'video');
       else onMusicFile(file);
     },
-    [onFile, onStickerFile, onMusicFile],
+    [onFiles, onStickerFile, onMusicFile],
   );
 
   const libraryPick = useCallback(
@@ -1745,7 +1690,7 @@ export default function VideoEditor() {
       if (next === null) return; // stale index — the text changed under us
       sealDiscrete();
       setLayers(src.map((l) => (l.id === layerId && l.kind === 'caption' ? { ...l, el: { ...l.el, text: next } as CaptionEl } : l)));
-      setSelectedLayerId(layerId);
+      select({ layer: layerId });
     },
     [sealDiscrete],
   );
@@ -1856,58 +1801,26 @@ export default function VideoEditor() {
     [sealDiscrete],
   );
 
-  /** Open the inline rename field for a layer, seeded with its current label. */
-  const startLayerRename = useCallback((id: string, currentLabel: string) => {
-    setRenamingLayerId(id);
-    setRenameLayerText(currentLabel);
-  }, []);
-
-  /** Commit the inline rename field — sets the layer's own `name`, the single
-   *  label shown in both the Layers list and its timeline row. */
-  const commitLayerRename = useCallback(() => {
-    const id = renamingLayerId;
-    setRenamingLayerId(null);
-    if (!id) return;
-    const name = renameLayerText.trim();
-    if (!name) return;
-    sealDiscrete();
-    setLayers((ls) =>
-      ls.map((l): Layer => {
-        if (l.id !== id) return l;
-        return { ...l, name };
-      }),
-    );
-  }, [renamingLayerId, renameLayerText, sealDiscrete]);
+  /** Its own `name`: the one label shown everywhere it turns up. */
+  const renameLayer = useCallback(
+    (id: string, name: string) => {
+      sealDiscrete();
+      setLayers((ls) => ls.map((l): Layer => (l.id === id ? { ...l, name } : l)));
+    },
+    [sealDiscrete],
+  );
 
   const removeLayer = useCallback(
     (id: string) => {
       if (projectRef.current.layers.find((l) => l.id === id)?.locked) return;
       sealDiscrete();
       setLayers((ls) => ls.filter((l) => l.id !== id));
-      setSelectedLayerId((s) => (s === id ? null : s));
+      select((now) => (now.layer === id ? NOTHING : {}));
       setSelectedAttachmentId(null);
-      setCroppingId((c) => (c === id ? null : c));
       clearZoomEdit();
     },
     [clearZoomEdit, sealDiscrete],
   );
-
-  // Escape cancels / Enter confirms the delete dialog.
-  useEffect(() => {
-    if (!confirmDeleteId) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setConfirmDeleteId(null);
-      } else if (e.key === 'Enter') {
-        e.preventDefault();
-        removeLayer(confirmDeleteId);
-        setConfirmDeleteId(null);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [confirmDeleteId, removeLayer]);
 
   const moveLayer = useCallback((id: string, dir: -1 | 1) => {
     sealDiscrete();
@@ -1928,7 +1841,7 @@ export default function VideoEditor() {
       const layer = layers.find((l) => l.id === id);
       if (!layer) return;
       if (layer.kind === 'zoom' || layer.kind === 'timemachine') {
-        setStatus('Zoom and Time Machine are single-track — add another keyframe/point with “+” instead.');
+        say('There’s only ever one of these. Add to it instead.');
         return;
       }
       if (layer.kind === 'banner') {
@@ -1945,7 +1858,7 @@ export default function VideoEditor() {
         sealDiscrete();
         setLayers((ls) => [...ls, clone]);
         clearZoomEdit();
-        setSelectedLayerId(clone.id);
+        select({ layer: clone.id });
         setSelectedAttachmentId(null);
         setBannerConflict(null);
         seekTo(bannerPreviewTime(clone));
@@ -1954,7 +1867,7 @@ export default function VideoEditor() {
       if (layer.kind === 'music') {
         // A music layer owns a single <audio> element by srcId; two layers can't
         // share it. Add another track instead.
-        setStatus('Add another music track with “+ Add” rather than duplicating.');
+        say('Audio can’t be duplicated. Add it again instead.');
         return;
       }
       const clone = structuredClone(layer) as Extract<Layer, { el: unknown }>;
@@ -1966,7 +1879,7 @@ export default function VideoEditor() {
         // Words never overlap in time — drop the copy into the first free gap.
         const gap = findDramaticGap(dramaticSpans(projectRef.current.layers), timelineDuration, clone.el.duration);
         if (!gap) {
-          setStatus('No free timeline space to duplicate this word.');
+          say('There’s no room for another word.');
           return;
         }
         clone.el.start = gap.start;
@@ -1994,7 +1907,7 @@ export default function VideoEditor() {
       sealDiscrete();
       setLayers((ls) => [...ls, clone]);
       clearZoomEdit();
-      setSelectedLayerId(clone.id);
+      select({ layer: clone.id });
       setSelectedAttachmentId(null);
     },
     [layers, mediaKind, timelineDuration, sealDiscrete, clearZoomEdit, seekTo, bannerPreviewTime],
@@ -2017,7 +1930,7 @@ export default function VideoEditor() {
       const dur = Math.max(0.2, Math.min(1.2, sw.end - sw.start));
       const att = createAttachment({ type, duration: dur, startInStatic: 0, wordStart: 0, wordEnd: 0 });
       updateCaptionEl(layerId, { attachments: [...layer.el.attachments, att] } as Partial<CaptionEl>);
-      setSelectedLayerId(layerId);
+      select({ layer: layerId });
       setSelectedAttachmentId(att.id);
       seekTo(attachMid(layer.el, att));
     },
@@ -2054,7 +1967,7 @@ export default function VideoEditor() {
       const layer = layers.find((l) => l.id === layerId);
       if (!layer || layer.kind !== 'caption') return;
       clearZoomEdit();
-      setSelectedLayerId(layerId);
+      select({ layer: layerId });
       setSelectedAttachmentId(attId);
       const att = layer.el.attachments.find((a) => a.id === attId);
       if (att) seekTo(attachMid(layer.el, att));
@@ -2073,7 +1986,7 @@ export default function VideoEditor() {
       const layer = layers.find((l) => l.id === layerId);
       if (!layer || layer.kind !== 'zoom') return;
       const kf = layer.keyframes.find((k) => k.id === kfId);
-      setSelectedLayerId(layerId);
+      select({ layer: layerId });
       setSelectedAttachmentId(null);
       setSelectedZoomKfId(kfId);
       if (kf) {
@@ -2098,7 +2011,7 @@ export default function VideoEditor() {
       const start = isFirst ? Math.max(0, (total - dur) / 2) : Math.min(prevEnd + 0.3, Math.max(0, total - 0.5));
       const kf = createZoom({ start, duration: dur, rect });
       setLayers((ls) => ls.map((l) => (l.id === zoom.id && l.kind === 'zoom' ? { ...l, keyframes: [...l.keyframes, kf] } : l)));
-      setSelectedLayerId(zoom.id);
+      select({ layer: zoom.id });
       setSelectedZoomKfId(kf.id);
       setEditingZoomBoth(true);
       const landing = Math.min(start + dur, total);
@@ -2142,7 +2055,7 @@ export default function VideoEditor() {
       const layer = layers.find((l) => l.id === layerId);
       if (!layer || layer.kind !== 'timemachine') return;
       clearZoomEdit();
-      setSelectedLayerId(layerId);
+      select({ layer: layerId });
       setSelectedAttachmentId(null);
       setSelectedSpeedIdx(idx);
       const p = layer.points[idx];
@@ -2159,7 +2072,7 @@ export default function VideoEditor() {
       sealDiscrete();
       const next = [...layer.points, { t: Math.max(0, t), speed: clampSpeed(speed) }];
       editTimeMachinePoints(layerId, next);
-      setSelectedLayerId(layerId);
+      select({ layer: layerId });
       setSelectedAttachmentId(null);
       setSelectedSpeedIdx(next.length - 1);
       seekTo(Math.min(Math.max(0, t), timelineDuration));
@@ -2205,7 +2118,7 @@ export default function VideoEditor() {
       const start = Math.max(0, Math.min(currentSec, Math.max(0, timelineDuration - 0.3)));
       const ramp = speed <= 0.02 ? FREEZE_RAMP : REGION_RAMP;
       editTimeMachinePoints(timeMachine.id, applySpeedRegion(timeMachine.points, { start, speed, ramp, hold: REGION_HOLD }));
-      setSelectedLayerId(timeMachine.id);
+      select({ layer: timeMachine.id });
       setSelectedAttachmentId(null);
       setSelectedSpeedIdx(null);
       seekTo(Math.min(start + ramp + REGION_HOLD / 2, timelineDuration));
@@ -2230,15 +2143,9 @@ export default function VideoEditor() {
     (id: string) => {
       const layer = layers.find((l) => l.id === id);
       if (!layer) return;
-      setSelectedLayerId((prev) => {
-        if (prev !== id) setBannerConflict(null); // drop a stale overlap note on switch
-        return id;
-      });
+      if (selectedLayerId !== id) setBannerConflict(null); // it was about another one
+      select({ layer: id });
       setSelectedAttachmentId(null);
-      setCroppingId((c) => (c === id ? c : null)); // leave crop mode when switching layers
-      // A layer and a clip both own a transform widget, so selection is exclusive.
-      setSelectedClipId(null);
-      setCropClipId(null);
       if (layer.kind === 'zoom') {
         const first = layer.keyframes[0];
         if (first) selectZoomKf(id, first.id);
@@ -2253,7 +2160,11 @@ export default function VideoEditor() {
         return;
       }
       setSelectedSpeedIdx(null);
-      clearZoomEdit();
+      if (editingRef.current) clearZoomEdit();
+      // Go to where it can be seen, unless it can be already.
+      const { start, end } = layerSpan(layer);
+      const edge = Math.min(0.3, (end - start) / 4);
+      if (currentSec > start + edge && currentSec < end - edge) return;
       if (layer.kind === 'banner') seekTo(bannerPreviewTime(layer));
       else if (layer.kind === 'caption') seekTo(midOfCaption(layer.el));
       else if (layer.kind === 'sketch') seekTo(layer.el.start + layer.el.animationDur + Math.min(0.3, layer.el.freezeDur / 2));
@@ -2261,30 +2172,23 @@ export default function VideoEditor() {
       else if (layer.kind === 'dramatic') seekTo(layer.el.start + Math.min(0.5, layer.el.duration / 2));
       else if (layer.kind === 'sticker') seekTo(layer.el.start + Math.min(0.5, layer.el.hold / 2));
     },
-    [layers, selectZoomKf, clearZoomEdit, seekTo, midOfCaption, bannerPreviewTime],
+    [layers, selectedLayerId, currentSec, selectZoomKf, clearZoomEdit, seekTo, midOfCaption, bannerPreviewTime],
   );
 
   // ---- playback (real play/pause toggle reflecting the compositor state) ----
   const play = useCallback(() => {
     stopShuttleLoop();
     transportRate.current = 1; // real forward is the 1x transport step
-    setSelectedLayerId(null);
-    setSelectedAttachmentId(null);
-    setSelectedZoomKfId(null);
-    setSelectedSpeedIdx(null);
     setEditingZoomBoth(false);
-    // Resume from the current playhead rather than restarting at 0.
-    compRef.current?.playPreview(currentSec);
+    // From the playhead, or from the start if that is where it has got to.
+    const from = currentSec >= timelineDuration - 0.05 ? 0 : currentSec;
+    compRef.current?.playPreview(from);
     setIsPlaying(true);
-  }, [currentSec, stopShuttleLoop]);
+  }, [currentSec, timelineDuration, stopShuttleLoop]);
 
   /** Restart: jump the playhead to 0 and play from the top, whatever the current
    *  position or play state (distinct from play(), which resumes from the cursor). */
   const playFromStart = useCallback(() => {
-    setSelectedLayerId(null);
-    setSelectedAttachmentId(null);
-    setSelectedZoomKfId(null);
-    setSelectedSpeedIdx(null);
     setEditingZoomBoth(false);
     stopShuttleLoop();
     transportRate.current = 1;
@@ -2303,6 +2207,11 @@ export default function VideoEditor() {
     if (isPlaying) pause();
     else play();
   }, [isPlaying, pause, play]);
+
+  // Leaving the app stops it playing, but never an export: that is it playing too.
+  useEffect(() => {
+    if (!active && !busy) pause();
+  }, [active, busy, pause]);
 
   // ---- J/K/L shuttle transport + arrow frame-step / nudge ----
   //
@@ -2353,8 +2262,6 @@ export default function VideoEditor() {
 
   /** L: start / accelerate forward. First forward step is real 1x playback. */
   const shuttleForward = useCallback(() => {
-    setSelectedLayerId(null);
-    setSelectedAttachmentId(null);
     const r = transportRate.current;
     if (r <= 0) {
       // From paused or reverse → real 1x forward (with audio).
@@ -2369,8 +2276,6 @@ export default function VideoEditor() {
 
   /** J: start / accelerate backward (always shuttle; no reverse audio). */
   const shuttleBackward = useCallback(() => {
-    setSelectedLayerId(null);
-    setSelectedAttachmentId(null);
     const r = transportRate.current;
     runShuttle(r >= 0 ? -1 : Math.max(-4, r * 2));
   }, [runShuttle]);
@@ -2402,14 +2307,13 @@ export default function VideoEditor() {
       const existing = markerAt(markers, at);
       if (existing) {
         setSelectedMarkerId(existing.id);
-        setStatus('There is already a marker here.');
+        say('There’s already a marker here.');
         return;
       }
       sealDiscrete();
       const m = createMarker(at, markers.length);
       setMarkers((ms) => [...ms, m]);
       setSelectedMarkerId(m.id);
-      setStatus(`Marker at ${at.toFixed(2)}s. Rename it in the Markers panel.`);
     },
     [mediaKind, timelineDuration, markers, sealDiscrete],
   );
@@ -2445,10 +2349,11 @@ export default function VideoEditor() {
   const selectMarker = useCallback(
     (id: string) => {
       setSelectedMarkerId(id);
+      deselect(); // markers are listed with the project's own settings
       const m = markers.find((x) => x.id === id);
       if (m) seekTo(Math.max(0, Math.min(m.t, timelineDuration)));
     },
-    [markers, seekTo, timelineDuration],
+    [markers, seekTo, timelineDuration, deselect],
   );
 
   /** ⌥← / ⌥→ : walk the playhead to the previous / next marker. */
@@ -2457,7 +2362,7 @@ export default function VideoEditor() {
       const from = compRef.current?.currentTimeSec() ?? currentSec;
       const m = stepMarker(markers, from, dir);
       if (!m) {
-        setStatus(dir === 1 ? 'No marker after the playhead.' : 'No marker before the playhead.');
+        say(dir === 1 ? 'No marker after this one' : 'No marker before this one');
         return;
       }
       haltTransport();
@@ -2518,26 +2423,50 @@ export default function VideoEditor() {
     [stopShuttleLoop],
   );
 
-  // ---- keyboard: spacebar play/pause, Cmd/Ctrl+D duplicate, Escape exits full-screen ----
+  /** Delete whatever is selected. A cut can't go, but what is on it can. */
+  const deleteSelected = useCallback(() => {
+    if (selectedLayerId) requestDelete(selectedLayerId);
+    else if (selectedClipId) removeClip(selectedClipId);
+    else if (selectedBoundary !== null) setTransition(selectedBoundary, { kind: 'cut', duration: 0 }, true);
+  }, [selectedLayerId, selectedClipId, selectedBoundary, requestDelete, removeClip, setTransition]);
+
+  const duplicateSelected = useCallback(() => {
+    if (selectedLayerId) duplicateLayer(selectedLayerId);
+    else if (selectedClipId) duplicateClip(selectedClipId);
+  }, [selectedLayerId, selectedClipId, duplicateLayer, duplicateClip]);
+
+  // ---- keyboard: playing, moving about, and doing things to what is selected ----
   useEffect(() => {
+    if (!listening) return;
     const onKey = (e: KeyboardEvent) => {
-      if (confirmDeleteId) return;
       const editable = isEditableTarget(e);
       const mod = hasMod(e);
 
-      // Spacebar toggles preview — but never while typing in a field.
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !editable) {
+        e.preventDefault();
+        deleteSelected();
+        return;
+      }
+
+      // Spacebar toggles preview — but never while typing in a field, and never
+      // on top of pressing the button that happens to have the focus.
       if ((e.key === ' ' || e.code === 'Space') && !editable && !mod) {
-        if (!mediaKind) return;
+        const on = e.target instanceof Element && e.target.closest('button, a, input, [role="button"]');
+        if (!mediaKind || (on && on.matches(':focus-visible'))) return;
         e.preventDefault();
         togglePlay();
+        return;
+      }
+      if ((e.key === 'Home' || e.key === 'End') && !editable && !mod && mediaKind) {
+        e.preventDefault();
+        seekTo(e.key === 'Home' ? 0 : timelineDuration);
         return;
       }
       // Cmd/Ctrl+D duplicates the selected layer, or the selected clip if no layer.
       if (mod && (e.key === 'd' || e.key === 'D')) {
         if (editable) return;
         e.preventDefault();
-        if (selectedLayerId) duplicateLayer(selectedLayerId);
-        else if (selectedClipId) duplicateClip(selectedClipId);
+        duplicateSelected();
         return;
       }
       // Cmd/Ctrl+C copies the selected clip; Cmd/Ctrl+V pastes it after the
@@ -2615,21 +2544,15 @@ export default function VideoEditor() {
         if (!mediaKind || e.repeat) return;
         e.preventDefault();
         shuttleForward();
-        return;
-      }
-      // Escape leaves full-screen (crop-escape is owned by the other handler,
-      // and an open toolbar menu gets the first Escape to itself).
-      if (e.key === 'Escape' && fullscreen && !croppingId && !menuOpenRef.current) {
-        e.preventDefault();
-        setFullscreen(false);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [
-    togglePlay, duplicateLayer, selectedLayerId, fullscreen, croppingId, confirmDeleteId, mediaKind,
+    seekTo, timelineDuration,
+    listening, togglePlay, deleteSelected, duplicateSelected, selectedLayerId, mediaKind,
     splitAtPlayhead, selectedLayer, nudgeSelected, stepFrame, shuttleBackward, shuttleForward, haltTransport,
-    selectedClipId, duplicateClip, copyClip, pasteClip, addMarkerAtPlayhead, jumpMarker,
+    selectedClipId, copyClip, pasteClip, addMarkerAtPlayhead, jumpMarker,
   ]);
 
   // ---- canvas selection (single-layer transforms are owned by TransformBox) ----
@@ -2681,48 +2604,44 @@ export default function VideoEditor() {
       const target = hit ?? (selectedLayer?.kind === 'sticker' ? selectedLayer.id : null);
       const layer = target ? layers.find((l) => l.id === target) : null;
       if (layer && layer.kind === 'sticker' && !layer.locked && !layer.hidden) {
-        setSelectedLayerId(layer.id);
         setSelectedAttachmentId(null);
-        setCroppingId((cur) => (cur === layer.id ? null : layer.id));
+        select({ layer: layer.id, crop: croppingId !== layer.id });
         return;
       }
       if (hit) return; // some other overlay owns this pixel — leave it alone
 
       const clip = clips.find((x) => x.id === (c.hitTestClip(nx, ny) ?? selectedClipId));
       if (!clip) return;
-      setSelectedLayerId(null);
       setSelectedAttachmentId(null);
-      setSelectedClipId(clip.id);
-      if (isBlank(clip)) return; // no source to pick a region of
-      if (cropClipId === clip.id) setCropClipId(null); // done cropping
-      else if (hasUserCrop(clip)) uncropClip(clip); // one-click un-crop
-      else setCropClipId(clip.id);
+      const uncrop = cropClipId !== clip.id && hasUserCrop(clip); // one-click un-crop
+      if (uncrop) uncropClip(clip);
+      // A blank has no source to pick a region of; and if it was cropping, it's done.
+      select({ clip: clip.id, crop: !isBlank(clip) && !uncrop && cropClipId !== clip.id });
     },
-    [normFromPointer, layers, selectedLayer, clips, selectedClipId, cropClipId, hasUserCrop, uncropClip],
+    [normFromPointer, layers, selectedLayer, clips, selectedClipId, croppingId, cropClipId, hasUserCrop, uncropClip],
   );
 
   // ---- export ----
-  const busy = stage === 'recording' || stage === 'preparing' || stage === 'encoding';
+  const cancelled = useRef(false);
 
   const doExport = useCallback(async () => {
     const c = compRef.current;
     if (!c || !mediaKind) return;
     if (typeof MediaRecorder === 'undefined') {
-      setStatus('Recording is not supported in this browser.');
+      say('This browser can’t export video.');
       return;
     }
-    setSelectedLayerId(null);
-    setSelectedZoomKfId(null);
-    setSelectedSpeedIdx(null);
+    deselect();
     setEditingZoomBoth(false);
     setIsPlaying(false);
     setDownloadUrl(null);
     setStage('recording');
     setProgress(0);
-    setStatus('Recording the composite in real time…');
+    cancelled.current = false;
     try {
       const total = c.totalSec();
       const rec = await c.record((sec) => setProgress(Math.min(0.99, sec / Math.max(0.1, total))));
+      if (cancelled.current) return;
       let outBlob: Blob = rec.blob;
       let ext = rec.mime.includes('mp4') ? 'mp4' : 'webm';
       let type = ext === 'mp4' ? 'video/mp4' : 'video/webm';
@@ -2732,17 +2651,18 @@ export default function VideoEditor() {
         // no generational loss — so we skip ffmpeg entirely.
         try {
           setStage('preparing');
-          setStatus('Preparing the MP4 encoder (one-time download)…');
           await ensureFFmpeg();
+          if (cancelled.current) return;
           setStage('encoding');
-          setStatus('Encoding MP4 (H.264)…');
           setProgress(0);
           outBlob = await transcodeToMp4(rec.blob, (p) => setProgress(p));
+          if (cancelled.current) return;
           ext = 'mp4';
           type = 'video/mp4';
         } catch (err) {
+          if (cancelled.current) return;
           console.error('MP4 transcode failed, falling back to WebM', err);
-          setStatus('MP4 encoding failed — providing the WebM instead.');
+          say('It couldn’t be made into an MP4, so it’s a WebM instead.');
         }
       }
       const blob = new Blob([outBlob], { type });
@@ -2750,18 +2670,26 @@ export default function VideoEditor() {
       objectUrls.current.push(url);
       setDownloadUrl(url);
       setDownloadName(`camera.${ext}`);
-      setStage('done');
-      setProgress(1);
-      if (ext === 'mp4') setStatus('Done — MP4 ready to download.');
     } catch (err) {
+      if (cancelled.current) return;
       console.error(err);
-      setStage('error');
-      setStatus('Export failed. See the console for details.');
+      say('It couldn’t be exported. Try again, or in another browser.');
+    } finally {
+      // Cancelling has done this already, and another may have been started since.
+      if (!cancelled.current) setStage('idle');
     }
-  }, [mediaKind]);
+  }, [mediaKind, deselect]);
+
+  const cancelExport = useCallback(() => {
+    cancelled.current = true;
+    compRef.current?.stop();
+    setStage('idle');
+  }, []);
 
   // ---- project persistence (lossless local autosave + JSON save/load) ----
   const hydratedRef = useRef(false);
+  /** The same, for the screen: until then there may turn out to be a project. */
+  const [hydrated, setHydrated] = useState(false);
   /** srcIds whose original blob is already persisted to IndexedDB (skip re-writes). */
   const persistedRef = useRef<Set<string>>(new Set());
 
@@ -2875,8 +2803,7 @@ export default function VideoEditor() {
     setGlobalGrade(s.grade ?? NEUTRAL_GRADE);
     setMarkers(s.markers ?? []);
     setSelectedMarkerId(null);
-    setSelectedLayerId(null);
-    setSelectedClipId(null);
+    select(NOTHING);
     setSelectedAttachmentId(null);
   }, []);
 
@@ -2889,12 +2816,12 @@ export default function VideoEditor() {
         if (!cancelled && loaded) {
           await applyLoadedProject(loaded);
           persistedRef.current = referencedSrcIds(loaded.snapshot);
-          setStatus('Restored your last project from this browser. (Save a JSON copy to back it up.)');
         }
       } catch {
         /* IndexedDB unavailable (e.g. private mode) — start fresh. */
       } finally {
         hydratedRef.current = true;
+        if (!cancelled) setHydrated(true);
       }
     })();
     return () => {
@@ -2957,9 +2884,9 @@ export default function VideoEditor() {
       a.download = 'project.fyrebolt.json';
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
-      setStatus('Saved a project JSON (media embedded losslessly).');
+      say('Project file saved, with everything it uses inside');
     } catch {
-      setStatus('Could not save the project file.');
+      say('The project file couldn’t be saved.');
     }
   }, [currentSnapshot, collectMedia]);
 
@@ -2969,42 +2896,39 @@ export default function VideoEditor() {
         const loaded = await importProjectJSON(file);
         await applyLoadedProject(loaded);
         persistedRef.current = new Set(); // force the loaded media to re-persist to IDB
-        setStatus('Project loaded from file.');
       } catch {
-        setStatus('That file is not a valid Fyrebolt project.');
+        say('That isn’t a Camera project file.');
       }
     },
     [applyLoadedProject],
   );
 
-  /** Accept image/video files dropped onto the upload or preview zone (added as
-   *  a clip), or a saved project JSON dropped there (loaded wholesale). */
-  const onDropFiles = useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault();
-      setDragOver(false);
-      const dropped = Array.from(e.dataTransfer.files);
-      const mediaFiles = dropped.filter((f) => f.type.startsWith('image') || f.type.startsWith('video'));
-      if (mediaFiles.length > 0) {
-        for (const f of mediaFiles) onFile(f);
-        return;
-      }
-      const projectFile = dropped.find((f) => f.type === 'application/json' || f.name.toLowerCase().endsWith('.json'));
-      if (projectFile) void loadProjectFile(projectFile);
-    },
-    [onFile, loadProjectFile],
-  );
+  /** Dropped anywhere: photos and videos become clips, a project file opens. */
+  const veil = useFileDrop((files) => {
+    if (libraryOpen || exporting) return; // the library takes its own
+    const media = files.filter((f) => f.type.startsWith('image') || f.type.startsWith('video'));
+    const saved = files.find((f) => f.type === 'application/json' || f.name.toLowerCase().endsWith('.json'));
+    if (media.length > 0) void onFiles(media);
+    else if (saved) void loadProjectFile(saved);
+    else say('Drop a photo, a video or a project file.');
+  }, 'Drop to add to your video');
 
-  const clearAutosave = useCallback(async () => {
-    try {
-      await clearProject();
-      persistedRef.current = new Set();
-      setSaveState('idle');
-      setStatus('Cleared the autosaved project from this browser.');
-    } catch {
-      /* ignore */
-    }
-  }, []);
+  /** Puts all of this away and starts another. One undo brings it all back. */
+  const startOver = useCallback(() => {
+    sealDiscrete();
+    haltTransport();
+    deselect();
+    setClips([]);
+    setLayers([]);
+    setMarkers([]);
+    setGlobalGrade(NEUTRAL_GRADE);
+    setCurrentSec(0);
+    setDownloadUrl(null);
+    setTimelineZoom(1);
+    setSaveState('idle');
+    persistedRef.current = new Set();
+    void clearProject().catch(() => {});
+  }, [sealDiscrete, haltTransport, deselect]);
 
   // The draggable crop rect — withheld while the zoom track is locked or hidden.
   const selectedZoomRect =
@@ -3036,8 +2960,14 @@ export default function VideoEditor() {
   }, [clips, placementOf]);
   const selClipPlacement = selectedClip ? placementOf(selectedClip) : null;
   const liveClipIds = useMemo(
-    () => new Set(clipExtents.filter((e) => currentSec >= e.start && currentSec < e.end).map((e) => e.id)),
-    [clipExtents, currentSec],
+    () =>
+      new Set(
+        clipExtents
+          // The very end still shows the last one.
+          .filter((e) => currentSec >= e.start && (currentSec < e.end || e.end >= timelineDuration))
+          .map((e) => e.id),
+      ),
+    [clipExtents, currentSec, timelineDuration],
   );
 
   const otherBoxes = useMemo(() => {
@@ -3085,6 +3015,13 @@ export default function VideoEditor() {
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }, [isGroup, groupSel, placeableBoxes]);
 
+  /** Select the one layer that was pressed. */
+  const pickOnCanvas = useCallback((id: string) => {
+    select({ layer: id });
+    setSelectedAttachmentId(null);
+    setGroupIds([id]);
+  }, []);
+
   // ---- canvas pointer: select, shift-select, marquee, and group move ----
   const onCanvasPointerDown = useCallback(
     (e: ReactPointerEvent) => {
@@ -3105,18 +3042,21 @@ export default function VideoEditor() {
         // Toggle a layer in/out of the group selection.
         if (!hit) return;
         setSelectedAttachmentId(null);
-        setGroupIds((g) => {
-          const base = selectedLayerId && g.includes(selectedLayerId) ? g : selectedLayerId ? [selectedLayerId] : [];
-          const next = base.includes(hit) ? base.filter((id) => id !== hit) : [...base, hit];
-          setSelectedLayerId(next[next.length - 1] ?? null);
-          return next;
-        });
+        const base =
+          selectedLayerId && groupIds.includes(selectedLayerId)
+            ? groupIds
+            : selectedLayerId
+              ? [selectedLayerId]
+              : [];
+        const next = base.includes(hit) ? base.filter((id) => id !== hit) : [...base, hit];
+        setGroupIds(next);
+        select({ layer: next[next.length - 1] ?? null });
         return;
       }
 
       if (!hit) {
         // Empty canvas: begin a marquee drag-select.
-        setSelectedLayerId(null);
+        select({ layer: null });
         setSelectedAttachmentId(null);
         setGroupIds([]);
         marqueeStart.current = { x: nx, y: ny };
@@ -3144,12 +3084,9 @@ export default function VideoEditor() {
         return;
       }
 
-      // Plain single selection.
-      setSelectedLayerId(hit);
-      setSelectedAttachmentId(null);
-      setGroupIds([hit]);
+      pickOnCanvas(hit);
     },
-    [normFromPointer, selectedLayerId, isGroup, groupSel, placeableBoxes, layers],
+    [normFromPointer, selectedLayerId, groupIds, isGroup, groupSel, placeableBoxes, layers, pickOnCanvas],
   );
 
   const onCanvasPointerMove = useCallback(
@@ -3196,7 +3133,12 @@ export default function VideoEditor() {
       } catch {
         /* ignore */
       }
-      if (marqueeStart.current && marquee) {
+      if (marqueeStart.current && marquee && Math.max(marquee.w, marquee.h) < 0.012) {
+        // Not a drag after all, but a click: on the clip that is showing there.
+        const id = compRef.current?.hitTestClip(marquee.x, marquee.y);
+        if (id) select({ clip: id });
+        else deselect();
+      } else if (marqueeStart.current && marquee) {
         // Commit the marquee: select every UNLOCKED placeable box it intersects.
         const m = marquee;
         const hit: string[] = [];
@@ -3205,1165 +3147,1000 @@ export default function VideoEditor() {
           if (b.x < m.x + m.w && b.x + b.w > m.x && b.y < m.y + m.h && b.y + b.h > m.y) hit.push(id);
         }
         setGroupIds(hit);
-        setSelectedLayerId(hit[hit.length - 1] ?? null);
+        select({ layer: hit[hit.length - 1] ?? null });
       }
       marqueeStart.current = null;
       groupDrag.current = null;
       setMarquee(null);
       setGuideLines([]);
     },
-    [marquee, placeableBoxes, lockedIds],
+    [marquee, placeableBoxes, lockedIds, deselect],
   );
 
-  // How much viewport height the preview may claim. Inside the iPad frame the
-  // scrollable pane is only ~80dvh of the window, so it gets the smaller share.
-  const previewMaxVh = fullscreen ? '52vh' : '30vh';
+  // ---- layout ----
+  const [size, setSize] = useState({ w: 1111, h: 770 });
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    measure();
+    return () => watch.disconnect();
+  }, []);
+  /** Room for the settings beside everything else, rather than on top of it. */
+  const roomy = size.w >= 820;
+  const showSettings = inspecting ?? roomy;
+  const tallest = Math.max(TIMELINE_MIN, size.h - Math.min(PICTURE_MIN, size.h * 0.4));
+  const deck = Math.max(TIMELINE_MIN, Math.min(timelineHeight ?? Math.min(236, size.h * 0.3), tallest));
 
-  const editorBody = (
-      <div className="ios-editor text-[var(--color-text-primary)]">
-        {/* Top bar */}
-        <header className="sticky top-0 z-40 px-5 pt-3">
-          <div className="ios-glass max-w-7xl mx-auto grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-2.5 rounded-[20px]">
-            <a href="/" className="justify-self-start inline-flex items-center gap-1 text-[15px] font-medium text-[var(--color-accent)] px-2.5 py-1.5 rounded-xl hover:bg-[rgba(0,122,255,0.08)] transition-colors">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-                <path d="M15 5l-7 7 7 7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <span>Home</span>
-            </a>
-            <div className="inline-flex items-center gap-2 text-[17px] font-semibold">
-              <span aria-hidden>🎥</span>
-              <span>Camera</span>
-              {/* Autosave state lives with the title — it describes this project,
-                  and no longer costs a full row of its own above the editor. */}
-              <span className="ml-1 inline-flex items-center gap-1 text-[11px] font-medium" aria-live="polite">
-                {saveState === 'saving' ? (
-                  <>
-                    <svg className="animate-spin text-[var(--color-accent)]" width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden>
-                      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" strokeOpacity="0.25" />
-                      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-                    </svg>
-                    <span className="text-[var(--color-text-secondary)] hidden sm:inline">Saving…</span>
-                  </>
-                ) : saveState === 'saved' ? (
-                  <>
-                    <span className="text-[var(--color-primary-green)] leading-none" aria-hidden>✓</span>
-                    <span className="text-[var(--color-text-muted)] hidden sm:inline">Saved</span>
-                  </>
-                ) : null}
-              </span>
-            </div>
-            <div className="justify-self-end inline-flex items-center gap-1">
-              {/* Project file actions — one menu instead of three always-on buttons. */}
-              <div className="relative" data-menu>
-                <button
-                  onClick={() => { setProjectMenuOpen((v) => !v); setAddOpen(false); setGearOpen(false); }}
-                  aria-expanded={projectMenuOpen}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-accent)] px-2 py-1.5 rounded-lg hover:bg-[rgba(0,122,255,0.08)] transition-colors"
-                >
-                  <span>Project</span>
-                  <span className="text-[9px]" aria-hidden>▾</span>
-                </button>
-                {projectMenuOpen && (
-                  <div className="absolute right-0 mt-1.5 w-56 rounded-xl bg-[var(--color-bg-surface)] shadow-lg border border-[var(--color-glass-border)] overflow-hidden z-30 py-1">
-                    <MenuItem
-                      onClick={() => { setProjectMenuOpen(false); saveProjectFile(); }}
-                      disabled={!mediaKind || busy}
-                      icon="↓"
-                      label="Save project file"
-                      hint="JSON backup, media embedded"
-                    />
-                    <MenuItem
-                      onClick={() => { setProjectMenuOpen(false); projectInput.current?.click(); }}
-                      disabled={busy}
-                      icon="↑"
-                      label="Load project file"
-                    />
-                    <MenuItem
-                      onClick={() => { setProjectMenuOpen(false); setLibraryOpen('clip'); }}
-                      disabled={busy}
-                      icon="📚"
-                      label="Asset library"
-                      hint="Reuse clips across projects"
-                    />
-                    <div className="my-1 border-t border-[var(--color-glass-border)]" />
-                    <MenuItem
-                      onClick={() => { setProjectMenuOpen(false); clearAutosave(); }}
-                      icon="🗑"
-                      label="Clear autosave"
-                      danger
-                    />
-                  </div>
-                )}
-              </div>
+  const started = clips.length > 0;
+  const cutAt = selectedBoundary !== null && selectedBoundary > 0 && selectedBoundary < clips.length ? selectedBoundary : null;
+  /** The kinds there can't be a second copy of. */
+  const oneOnly = (l: Layer) => l.kind === 'zoom' || l.kind === 'timemachine' || l.kind === 'music';
+
+  const addClip = (from: AddClip) => {
+    if (from === 'file') clipInput.current?.click();
+    else if (from === 'library') setLibraryOpen('clip');
+    else addBlankClip();
+  };
+  const askToDelete = layers.find((l) => l.id === confirmDeleteId);
+  const clipAt = selectedClip ? clips.indexOf(selectedClip) : -1;
+
+  const guideItem = (g: { key: keyof GuideSettings; label: string }) => (
+    <MenuItem
+      key={g.key}
+      checked={guideSettings[g.key]}
+      disabled={!guidesOn}
+      onSelect={() => setGuideSettings((s) => ({ ...s, [g.key]: !s[g.key] }))}
+    >
+      {g.label}
+    </MenuItem>
+  );
+
+  const clipTabs = CLIP_TABS.filter(
+    (t) => t.value === 'clip' || selectedClip?.kind === 'video' || (t.value === 'color' && selectedClip?.kind === 'image'),
+  );
+  const tab = clipTabs.some((t) => t.value === clipTab) ? clipTab : 'clip';
+
+  return (
+    <div
+      className="cam"
+      ref={root}
+      data-roomy={roomy || undefined}
+      data-started={started || undefined}
+      data-settings={(started && showSettings) || undefined}
+      style={{ '--deck': `${deck}px` } as CSSProperties}
+    >
+      <header className="cam-nav">
+        <div>
+          {(started || history.canUndo || history.canRedo) && (
+            <>
               <button
-                onClick={() => setFullscreen((v) => !v)}
-                title={fullscreen ? 'Exit full screen (Esc)' : 'Full screen'}
-                aria-label={fullscreen ? 'Exit full screen' : 'Full screen'}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-accent)] px-2 py-1.5 rounded-lg hover:bg-[rgba(0,122,255,0.08)] transition-colors"
+                className="cam-tool"
+                title={`Undo (${shortcut('Z')})`}
+                aria-label="Undo"
+                disabled={!history.canUndo || exporting}
+                onClick={undo}
               >
-                <span aria-hidden>{fullscreen ? '🡿' : '⛶'}</span>
-                <span className="hidden sm:inline">{fullscreen ? 'Exit' : 'Full screen'}</span>
+                <Glyph name="undo-2" size={21} weight={2.1} />
               </button>
               <button
-                onClick={() => setHelpOpen(true)}
-                title="Keyboard shortcuts (/)"
-                aria-label="Keyboard shortcuts"
-                className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-accent)] px-2 py-1.5 rounded-lg hover:bg-[rgba(0,122,255,0.08)] transition-colors"
+                className="cam-tool"
+                title={`Redo (${shortcut('Z', true)})`}
+                aria-label="Redo"
+                disabled={!history.canRedo || exporting}
+                onClick={redo}
               >
-                <span aria-hidden>ⓘ</span>
-                <span className="hidden sm:inline">Help</span>
+                <Glyph name="redo-2" size={21} weight={2.1} />
               </button>
-              <a href="/video-classic/" className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-accent)] font-mono hidden lg:block ml-1">
-                classic ↗
-              </a>
+            </>
+          )}
+        </div>
+        <div className="cam-title">
+          <Menu
+            className="cam-name"
+            label={
+              <>
+                Camera
+                <Glyph name="chevron-down" size={14} weight={2.8} />
+              </>
+            }
+          >
+            <MenuGroup>
+              <MenuItem icon="clapperboard" disabled={!started || exporting} onSelect={() => setStartingOver(true)}>
+                New Video…
+              </MenuItem>
+              <MenuItem icon="folder-open" disabled={exporting} onSelect={() => projectInput.current?.click()}>
+                Open Project File…
+              </MenuItem>
+              <MenuItem icon="download" disabled={!started || exporting} onSelect={() => void saveProjectFile()}>
+                Save Project File
+              </MenuItem>
+              <MenuItem icon="library-big" disabled={exporting} onSelect={() => setLibraryOpen('clip')}>
+                Library…
+              </MenuItem>
+            </MenuGroup>
+            <MenuGroup>
+              <MenuItem
+                icon="search"
+                hint={shortcut('F')}
+                disabled={captionsForFind.length === 0 || exporting}
+                onSelect={() => setFindOpen(true)}
+              >
+                Find and Replace
+              </MenuItem>
+              <MenuItem icon="keyboard" hint="/" onSelect={() => setHelpOpen(true)}>
+                Keyboard and Gestures
+              </MenuItem>
+            </MenuGroup>
+            <MenuGroup>
+              <MenuItem icon={expanded ? 'minimize' : 'maximize'} onSelect={() => setSettings({ expanded: !expanded })}>
+                {expanded ? 'Exit Full Screen' : 'Full Screen'}
+              </MenuItem>
+              <MenuItem icon="film" disabled={exporting} href="/video-classic/">
+                Camera Classic
+              </MenuItem>
+            </MenuGroup>
+          </Menu>
+          <small aria-live="polite">
+            {started && (saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : '')}
+          </small>
+        </div>
+        <div>
+          {started && (
+            <>
+              <AddMenu
+                disabled={exporting}
+                only={(kind) => (kind === 'timemachine' && mediaKind !== 'video' ? 'Video only' : undefined)}
+                onAdd={addLayer}
+                onAddClip={addClip}
+              />
+              <button
+                className="cam-tool"
+                title={showSettings ? 'Hide Settings' : 'Show Settings'}
+                aria-label="Settings"
+                aria-expanded={showSettings}
+                disabled={exporting}
+                onClick={() => setInspecting(!showSettings)}
+              >
+                <Glyph name="sliders-horizontal" size={21} weight={2.1} />
+              </button>
+              <Button variant="primary" disabled={exporting} onClick={() => void doExport()}>
+                Export
+              </Button>
+            </>
+          )}
+        </div>
+      </header>
+
+      {/* ---- The picture ---- */}
+      <section
+        className="cam-viewer"
+        aria-label="Preview"
+        inert={!started || exporting}
+        onPointerDown={(e) => {
+          if (e.target === e.currentTarget) deselect();
+        }}
+      >
+        <div
+          className="cam-frame"
+          style={{ '--ar': (out.w / Math.max(1, out.h)).toFixed(4) } as CSSProperties}
+          onDoubleClick={onCanvasDoubleClick}
+        >
+          <canvas
+            ref={canvasRef}
+            onPointerDown={onCanvasPointerDown}
+            onPointerMove={onCanvasPointerMove}
+            onPointerUp={onCanvasPointerUp}
+            onPointerCancel={onCanvasPointerUp}
+            width={1080}
+            height={1920}
+          />
+
+          {/* What platforms put on top of a 9:16 video, while something is being placed. */}
+          {showSafeZones && ratio === '9:16' && isPlaceable(selectedLayer) && !isPlaying && (
+            <div className="cam-safe">
+              <i />
             </div>
-          </div>
-        </header>
+          )}
 
-        <div className="max-w-7xl mx-auto px-5 pt-4 pb-8">
-          <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
-            {/* ---- Preview + timeline ---- */}
-            <section>
-              {/* The drop target is the empty state ONLY. Once there are clips the
-                  canvas itself accepts drops and the clip strip carries ＋Clip /
-                  ⬛Blank / 📚Library tiles, so this card would be a third copy of
-                  the same action sitting permanently above the fold. */}
-              {clips.length === 0 && (
-                <>
-                  <label
-                    onDragOver={onDragOverFiles}
-                    onDragLeave={() => setDragOver(false)}
-                    onDrop={onDropFiles}
-                    className={`block glass-card mb-3 cursor-pointer text-center border-2 border-dashed rounded-xl px-4 py-7 transition-colors ${
-                      dragOver
-                        ? 'border-[var(--color-primary-green)] bg-[var(--color-glass-hover)]'
-                        : 'border-[var(--color-glass-border)] hover:bg-[var(--color-glass-hover)]'
-                    }`}
-                  >
-                    <div className="text-2xl mb-1" aria-hidden>
-                      {dragOver ? '⬇️' : '🎞️'}
-                    </div>
-                    <div className="text-sm font-medium">{dragOver ? 'Drop to upload' : 'Drag & drop a photo or video'}</div>
-                    <div className="text-xs text-[var(--color-text-muted)] mt-0.5">or click to browse</div>
-                    <input
-                      type="file"
-                      accept="image/*,video/*"
-                      multiple
-                      className="hidden"
-                      onChange={(e) => {
-                        for (const f of Array.from(e.target.files ?? [])) onFile(f);
-                        e.target.value = '';
-                      }}
-                    />
-                  </label>
-                  <button
-                    onClick={() => setLibraryOpen('clip')}
-                    className="mb-4 w-full inline-flex items-center justify-center gap-1.5 text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-accent)]"
-                  >
-                    <span aria-hidden>📚</span> …or reuse a clip from your library
-                  </button>
-                </>
-              )}
+          {selectedZoomRect && srcDims.w > 0 && (
+            <ZoomRectEditor
+              rect={selectedZoomRect}
+              srcW={srcDims.w}
+              srcH={srcDims.h}
+              out={out}
+              settings={effectiveGuides}
+              onChange={onZoomRectChange}
+            />
+          )}
 
-              {/* Hidden input used by the clip strip's "+ Clip" tile. */}
-              <input
-                ref={clipInput}
-                type="file"
-                accept="image/*,video/*"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) onFile(f);
-                  e.target.value = '';
-                }}
-              />
+          {isGroup && groupBox && !isPlaying && <div className="cam-group" style={inFrame(groupBox)} />}
+          {marquee && <div className="cam-marquee" style={inFrame(marquee)} />}
 
-              {/* Hidden pickers for sticker media (triggered from the + menu). */}
-              <input
-                ref={stickerImageInput}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) onStickerFile(f, 'image');
-                  e.target.value = '';
-                }}
-              />
-              <input
-                ref={stickerVideoInput}
-                type="file"
-                accept="video/*"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) onStickerFile(f, 'video');
-                  e.target.value = '';
-                }}
-              />
+          {croppingId && selectedLayer?.kind === 'sticker' && (
+            <CropEditor
+              el={selectedLayer.el}
+              media={stickerMedia.current.get(selectedLayer.el.srcId)}
+              onChange={(patch) => updateStickerEl(selectedLayer.id, patch)}
+            />
+          )}
+          {cropClipId && selectedClip && selClipPlacement && (
+            <CropEditor
+              el={{ ...selClipPlacement.transform, crop: selClipPlacement.crop }}
+              media={clipMedia.current.get(selectedClip.srcId)}
+              onChange={(patch) => onClipCrop(selectedClip, patch)}
+            />
+          )}
 
-              {/* Hidden input for adding a background-music track. */}
-              <input
-                ref={musicInput}
-                type="file"
-                accept="audio/*"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) onMusicFile(f);
-                  e.target.value = '';
-                }}
-              />
+          {/* A clip has the same handles every layer does. Its shape is kept, so that
+              the box is always just what is drawn inside it. */}
+          {!editingZoom &&
+            !isPlaying &&
+            !cropClipId &&
+            srcDims.w > 0 &&
+            selectedClip &&
+            selClipPlacement &&
+            liveClipIds.has(selectedClip.id) &&
+            (() => {
+              const clip = selectedClip;
+              const t = selClipPlacement.transform;
+              return (
+                <TransformBox
+                  transform={t}
+                  resize="locked"
+                  lockedAspectPx={(t.w * out.w) / Math.max(1e-4, t.h * out.h)}
+                  out={out}
+                  settings={effectiveGuides}
+                  others={otherBoxes}
+                  onPress={(e) => {
+                    // Something in front of it was what was meant.
+                    const { nx, ny } = normFromPointer(e.clientX, e.clientY);
+                    const id = compRef.current?.hitTestDraggable(nx, ny);
+                    if (id) pickOnCanvas(id);
+                    return !!id;
+                  }}
+                  onChange={(nt) => onClipTransform(clip, nt)}
+                  onGuides={setGuideLines}
+                />
+              );
+            })()}
 
-              {/* Hidden input for loading a saved project JSON. */}
-              <input
-                ref={projectInput}
-                type="file"
-                accept="application/json,.json"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) void loadProjectFile(f);
-                  e.target.value = '';
-                }}
-              />
+          {/* None for a layer that is hidden (there is nothing to line up) or locked
+              (moving it is all they do). */}
+          {!editingZoom &&
+            !isPlaying &&
+            !isGroup &&
+            !croppingId &&
+            srcDims.w > 0 &&
+            isPlaceable(selectedLayer) &&
+            !selectedLayer.hidden &&
+            !selectedLayer.locked &&
+            onScreen(selectedLayer, currentSec) &&
+            selBox &&
+            !(selectedLayer.kind === 'sketch' && selectedLayer.el.strokes.length === 0) &&
+            (() => {
+              const sel: PlaceableLayer = selectedLayer;
+              const box = selBox;
+              const t: Transform = { ...box, rotation: sel.el.rotation };
+              const locked = sel.kind !== 'highlighter';
+              let lockedAspectPx: number | undefined;
+              if (sel.kind === 'sketch') lockedAspectPx = sel.el.padAspect;
+              else if (locked) lockedAspectPx = (box.w * out.w) / Math.max(1e-4, box.h * out.h);
+              return (
+                <TransformBox
+                  transform={t}
+                  resize={locked ? 'locked' : 'free'}
+                  pad={sel.kind === 'caption' || sel.kind === 'dramatic' ? 6 : 0}
+                  lockedAspectPx={lockedAspectPx}
+                  out={out}
+                  settings={effectiveGuides}
+                  others={otherBoxes}
+                  onGrab={() => {
+                    if (sel.kind === 'caption' || sel.kind === 'dramatic') {
+                      textGrab.current = { id: sel.id, sizeScale: sel.el.sizeScale, w: box.w };
+                    }
+                  }}
+                  onChange={(nt) => onTransform(sel, nt)}
+                  onGuides={setGuideLines}
+                />
+              );
+            })()}
 
-              <div className="glass-card p-3">
-                {/* ---- Transport + tools: one sticky bar, above the preview ----
-                    Everything here used to sit BELOW the canvas, which on a 9:16
-                    project put Play / Split / Export off the bottom of the screen
-                    at all times. Sticking it to the top of the preview card keeps
-                    the whole verb set reachable however far you scroll. */}
-                <div className="sticky top-[68px] z-30 -mx-3 -mt-3 mb-3 px-3 py-2 rounded-t-[inherit] bg-[var(--color-bg-surface)]/85 backdrop-blur border-b border-[var(--color-glass-border)] flex flex-wrap items-center gap-1.5">
-                  <button onClick={playFromStart} disabled={!mediaKind || busy} title="Restart from the beginning" aria-label="Restart" className={TOOL_BTN}>
-                    ⏮
-                  </button>
-                  <button
-                    onClick={togglePlay}
-                    disabled={!mediaKind || busy}
-                    title="Play / pause (Space)"
-                    className="tool-btn px-3.5 py-1.5 rounded-md text-sm min-w-[86px]"
-                  >
-                    {isPlaying ? '⏸ Pause' : '▶ Play'}
-                  </button>
-                  <button onClick={splitAtPlayhead} disabled={!mediaKind || busy} title="Split the clip under the playhead (S)" aria-label="Split" className={TOOL_BTN}>
-                    ✂
-                  </button>
-
-                  <span className="w-px self-stretch my-0.5 bg-[var(--color-glass-border)]" aria-hidden />
-
-                  <button onClick={undo} disabled={!history.canUndo || busy} title="Undo (⌘Z / Ctrl+Z)" aria-label="Undo" className={TOOL_BTN}>
-                    ↶
-                  </button>
-                  <button onClick={redo} disabled={!history.canRedo || busy} title="Redo (⇧⌘Z / Ctrl+Y)" aria-label="Redo" className={TOOL_BTN}>
-                    ↷
-                  </button>
-                  <button
-                    onClick={() => selectedLayerId && duplicateLayer(selectedLayerId)}
-                    disabled={!selectedLayerId || busy}
-                    title="Duplicate the selected layer (⌘D / Ctrl+D)"
-                    aria-label="Duplicate selected layer"
-                    className={TOOL_BTN}
-                  >
-                    ⧉
-                  </button>
-
-                  <span className="w-px self-stretch my-0.5 bg-[var(--color-glass-border)]" aria-hidden />
-
-                  {/* Add layer — the single entry point. The canvas no longer
-                      carries a duplicate "+" bubble over the footage. */}
-                  <div className="relative" data-menu>
-                    <button
-                      onClick={() => { setAddOpen((v) => !v); setGearOpen(false); setProjectMenuOpen(false); }}
-                      disabled={!mediaKind || busy}
-                      aria-expanded={addOpen}
-                      className="px-3 py-1.5 rounded-md bg-[var(--color-primary-green)] text-black disabled:opacity-40 text-sm font-semibold"
-                    >
-                      + Add <span className="text-[9px]" aria-hidden>▾</span>
-                    </button>
-                    {addOpen && (
-                      <div className="absolute left-0 mt-1.5 w-56 max-h-[60vh] overflow-y-auto rounded-xl bg-[var(--color-bg-surface)] shadow-lg border border-[var(--color-glass-border)] z-40 py-1">
-                        {ADD_GROUPS.map((g) => (
-                          <div key={g.group}>
-                            <div className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
-                              {g.group}
-                            </div>
-                            {g.items.map((it) => {
-                              // Zoom / Time Machine are single-track: a repeat add
-                              // drops another keyframe / point rather than a layer.
-                              const tmUnavailable = it.kind === 'timemachine' && mediaKind !== 'video';
-                              const hint = tmUnavailable
-                                ? 'video only'
-                                : it.kind === 'zoom' && !!zoom
-                                  ? 'add keyframe'
-                                  : it.kind === 'timemachine' && !!timeMachine
-                                    ? 'add point'
-                                    : undefined;
-                              return (
-                                <MenuItem
-                                  key={it.kind}
-                                  onClick={() => addLayer(it.kind)}
-                                  disabled={tmUnavailable}
-                                  icon={it.icon}
-                                  label={it.label}
-                                  hint={hint}
-                                />
-                              );
-                            })}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* View options: guides, snapping, safe zones — all the canvas
-                      overlays in one place (they used to be split between a gear
-                      bubble on the canvas and checkboxes in the Output panel). */}
-                  <div className="relative" data-menu>
-                    <button
-                      onClick={() => { setGearOpen((v) => !v); setAddOpen(false); setProjectMenuOpen(false); }}
-                      aria-expanded={gearOpen}
-                      title="Guides, snapping and safe zones"
-                      className={`tool-btn px-2.5 py-1.5 rounded-md text-sm ${guidesOn ? '!text-[var(--color-primary-green)]' : ''}`}
-                    >
-                      View <span className="text-[9px]" aria-hidden>▾</span>
-                    </button>
-                    {gearOpen && (
-                      <div className="absolute left-0 mt-1.5 w-56 rounded-xl bg-[var(--color-bg-surface)] shadow-lg border border-[var(--color-glass-border)] z-40 p-2 text-sm">
-                        <label className="flex items-center gap-2 px-2 py-1.5 font-medium cursor-pointer">
-                          <input type="checkbox" checked={guidesOn} onChange={(e) => setGuidesOn(e.target.checked)} />
-                          <span>Guides &amp; snapping</span>
-                        </label>
-                        <div className={`mt-1 ml-3 border-t border-[var(--color-glass-border)] pt-1 ${guidesOn ? '' : 'opacity-40 pointer-events-none'}`}>
-                          {GUIDE_TOGGLES.map((g) => (
-                            <label key={g.key} className="flex items-center gap-2 px-2 py-1 hover:bg-[var(--color-glass-hover)] rounded-md cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={guideSettings[g.key]}
-                                onChange={(e) => setGuideSettings((s) => ({ ...s, [g.key]: e.target.checked }))}
-                              />
-                              <span>{g.label}</span>
-                            </label>
-                          ))}
-                          <div className="mt-1 pt-1 border-t border-[var(--color-glass-border)] text-[10px] uppercase tracking-wide text-[var(--color-text-muted)] px-2 pb-0.5">
-                            Timeline snapping
-                          </div>
-                          {TIME_GUIDE_TOGGLES.map((g) => (
-                            <label key={g.key} className="flex items-center gap-2 px-2 py-1 hover:bg-[var(--color-glass-hover)] rounded-md cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={guideSettings[g.key]}
-                                onChange={(e) => setGuideSettings((s) => ({ ...s, [g.key]: e.target.checked }))}
-                              />
-                              <span>{g.label}</span>
-                            </label>
-                          ))}
-                        </div>
-                        <div className="mt-1 pt-1 border-t border-[var(--color-glass-border)]">
-                          <label className="flex items-center gap-2 px-2 py-1 hover:bg-[var(--color-glass-hover)] rounded-md cursor-pointer">
-                            <input type="checkbox" checked={showSafeZones} onChange={(e) => setShowSafeZones(e.target.checked)} />
-                            <span>Safe zones</span>
-                          </label>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Export sits at the far right and BECOMES the download once the
-                      file is ready — no second "Save MP4" button to hunt for. */}
-                  <div className="ml-auto flex items-center gap-1.5">
-                    {downloadUrl ? (
-                      <a
-                        href={downloadUrl}
-                        download={downloadName}
-                        className="px-3.5 py-1.5 rounded-md bg-gradient-to-r from-[var(--color-primary-green)] to-[var(--color-primary-blue)] text-black font-semibold text-sm"
-                      >
-                        ↓ Save {downloadName.endsWith('.mp4') ? 'MP4' : 'WebM'}
-                      </a>
-                    ) : (
-                      <button
-                        onClick={doExport}
-                        disabled={!mediaKind || busy}
-                        className="px-3.5 py-1.5 rounded-md bg-gradient-to-r from-[var(--color-primary-green)] to-[var(--color-primary-blue)] text-black font-semibold disabled:opacity-40 text-sm"
-                      >
-                        {busy ? 'Working…' : 'Export MP4'}
-                      </button>
-                    )}
-                    {downloadUrl && (
-                      <button onClick={doExport} disabled={busy} title="Export again" aria-label="Export again" className={TOOL_BTN}>
-                        ⟳
-                      </button>
-                    )}
-                  </div>
-
-                  {busy && (
-                    <div className="w-full h-1 rounded-full bg-[var(--color-bg-elevated)] overflow-hidden">
-                      <div
-                        className="h-full bg-gradient-to-r from-[var(--color-primary-green)] to-[var(--color-primary-blue)] transition-[width] duration-150"
-                        style={{ width: `${Math.round(progress * 100)}%` }}
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div
-                  className="relative mx-auto"
-                  // The preview is capped by HEIGHT, not width: a 9:16 project at
-                  // 420px wide is 747px tall, which pushed the clip strip and the
-                  // timeline off-screen. Deriving the width from the output aspect
-                  // keeps preview + strip + timeline together in one viewport.
-                  style={{ maxWidth: `min(420px, calc(${(out.w / Math.max(1, out.h)).toFixed(4)} * ${previewMaxVh}))` }}
-                  onDragOver={onDragOverFiles}
-                  onDragLeave={() => setDragOver(false)}
-                  onDrop={onDropFiles}
-                >
-                  {dragOver && (
-                    <div className="pointer-events-none absolute inset-0 z-30 rounded-lg border-2 border-dashed border-[var(--color-primary-green)] bg-[rgba(139,233,199,0.12)]" />
-                  )}
-                  <canvas
-                    ref={attachCanvas}
-                    onPointerDown={onCanvasPointerDown}
-                    onPointerMove={onCanvasPointerMove}
-                    onPointerUp={onCanvasPointerUp}
-                    onDoubleClick={onCanvasDoubleClick}
-                    className="w-full h-auto rounded-lg bg-black block touch-none"
-                    width={1080}
-                    height={1920}
-                  />
-
-                  {/* zoom-rect editor overlay */}
-                  {selectedZoomRect && mediaKind && srcDims.w > 0 && (
-                    <ZoomRectEditor rect={selectedZoomRect} srcW={srcDims.w} srcH={srcDims.h} out={out} settings={effectiveGuides} onChange={onZoomRectChange} />
-                  )}
-
-                  {/* group-move selection: union outline (single-layer widget hidden) */}
-                  {isGroup && groupBox && mediaKind && (
-                    <div
-                      className="pointer-events-none absolute z-10 border-2 border-dashed border-[var(--color-primary-green)]"
-                      style={{ left: `${groupBox.x * 100}%`, top: `${groupBox.y * 100}%`, width: `${groupBox.w * 100}%`, height: `${groupBox.h * 100}%` }}
-                    />
-                  )}
-
-                  {/* marquee drag-select rectangle */}
-                  {marquee && (
-                    <div
-                      className="pointer-events-none absolute z-10 border border-[var(--color-primary-green)] bg-[rgba(139,233,199,0.12)]"
-                      style={{ left: `${marquee.x * 100}%`, top: `${marquee.y * 100}%`, width: `${marquee.w * 100}%`, height: `${marquee.h * 100}%` }}
-                    />
-                  )}
-
-                  {/* sticker crop editor (double-click) — replaces the transform widget */}
-                  {croppingId &&
-                    mediaKind &&
-                    srcDims.w > 0 &&
-                    selectedLayer?.kind === 'sticker' &&
-                    selectedLayer.id === croppingId && (
-                      <CropEditor
-                        el={selectedLayer.el}
-                        media={stickerMedia.current.get(selectedLayer.el.srcId)}
-                        onChange={(patch) => updateStickerEl(selectedLayer.id, patch)}
-                      />
-                    )}
-
-                  {/* clip crop editor (double-click) — replaces the clip's widget */}
-                  {cropClipId && mediaKind && selectedClip && selectedClip.id === cropClipId && selClipPlacement && (
-                    <CropEditor
-                      el={{ ...selClipPlacement.transform, crop: selClipPlacement.crop }}
-                      media={clipMedia.current.get(selectedClip.srcId)}
-                      onChange={(patch) => onClipCrop(selectedClip, patch)}
-                    />
-                  )}
-
-                  {/* transform widget for the selected CLIP — the same shared widget
-                      every overlay layer uses, so a clip drags / resizes / rotates
-                      and guide-locks identically. Aspect-locked like a sticker, so
-                      the box always frames exactly what is drawn inside it. */}
-                  {!editingZoom &&
-                    !isGroup &&
-                    mediaKind &&
-                    srcDims.w > 0 &&
-                    !isPlaceable(selectedLayer) &&
-                    selectedClip &&
-                    selClipPlacement &&
-                    cropClipId !== selectedClip.id &&
-                    (() => {
-                      const clip = selectedClip;
-                      const t = selClipPlacement.transform;
-                      return (
-                        <TransformBox
-                          transform={t}
-                          resize="locked"
-                          lockedAspectPx={(t.w * out.w) / Math.max(1e-4, t.h * out.h)}
-                          out={out}
-                          settings={effectiveGuides}
-                          others={otherBoxes}
-                          onChange={(nt) => onClipTransform(clip, nt)}
-                          onGuides={setGuideLines}
-                        />
-                      );
-                    })()}
-
-                  {/* unified transform widget for the single selected placeable layer.
-                      Suppressed while it is hidden (nothing on screen to line up
-                      against) or locked (the widget's whole job is to move it). */}
-                  {!editingZoom &&
-                    !isGroup &&
-                    mediaKind &&
-                    srcDims.w > 0 &&
-                    isPlaceable(selectedLayer) &&
-                    !selectedLayer.hidden &&
-                    !selectedLayer.locked &&
-                    selBox &&
-                    !(selectedLayer.kind === 'sticker' && selectedLayer.id === croppingId) &&
-                    !(selectedLayer.kind === 'sketch' && selectedLayer.el.strokes.length === 0) &&
-                    (() => {
-                      const sel: PlaceableLayer = selectedLayer;
-                      const box = selBox;
-                      const t: Transform = { ...box, rotation: sel.el.rotation };
-                      const locked = sel.kind !== 'highlighter';
-                      let lockedAspectPx: number | undefined;
-                      if (sel.kind === 'sketch') lockedAspectPx = sel.el.padAspect;
-                      else if (locked) lockedAspectPx = (box.w * out.w) / Math.max(1e-4, box.h * out.h);
-                      return (
-                        <TransformBox
-                          transform={t}
-                          resize={locked ? 'locked' : 'free'}
-                          lockedAspectPx={lockedAspectPx}
-                          out={out}
-                          settings={effectiveGuides}
-                          others={otherBoxes}
-                          onGrab={() => {
-                            if (sel.kind === 'caption' || sel.kind === 'dramatic') {
-                              textGrab.current = { id: sel.id, sizeScale: sel.el.sizeScale, w: box.w };
-                            }
-                          }}
-                          onChange={(nt) => onTransform(sel, nt)}
-                          onGuides={setGuideLines}
-                        />
-                      );
-                    })()}
-
-                  {/* safe zones */}
-                  {mediaKind && showSafeZones && ratio === '9:16' && !editingZoom && (
-                    <div className="pointer-events-none absolute inset-0 rounded-lg overflow-hidden">
-                      <div className="absolute inset-x-0 top-0 h-[12%] bg-[rgba(255,0,80,0.1)] border-b border-[rgba(255,0,80,0.3)]" />
-                      <div className="absolute inset-x-0 bottom-0 h-[20%] bg-[rgba(255,0,80,0.1)] border-t border-[rgba(255,0,80,0.3)]" />
-                      <div className="absolute top-[12%] bottom-[20%] right-0 w-[7%] bg-[rgba(255,0,80,0.08)] border-l border-[rgba(255,0,80,0.25)]" />
-                    </div>
-                  )}
-                  {/* alignment guides (from the shared snap engine) */}
-                  {guideLines.map((g, i) =>
-                    g.axis === 'x' ? (
-                      <div key={i} className="pointer-events-none absolute top-0 bottom-0 w-px bg-[#b57cff] shadow-[0_0_6px_#b57cff]" style={{ left: `${g.at * 100}%` }} />
-                    ) : (
-                      <div key={i} className="pointer-events-none absolute left-0 right-0 h-px bg-[#b57cff] shadow-[0_0_6px_#b57cff]" style={{ top: `${g.at * 100}%` }} />
-                    ),
-                  )}
-
-                  {!mediaKind && (
-                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-[var(--color-text-muted)] text-sm">
-                      {dragOver ? 'Drop to upload' : 'Upload a file first'}
-                    </div>
-                  )}
-                </div>
-
-                {editingZoom && (
-                  <p className="text-[11px] text-[var(--color-primary-green)] mt-2 text-center">
-                    Editing zoom rectangle — showing the full original frame. Drag the box; it snaps to centre / output ratio.
-                  </p>
-                )}
-
-                {clips.length > 0 && (
-                  <div className="mt-3 mb-1">
-                    <div className="text-[11px] font-medium text-[var(--color-text-muted)] mb-1">Clips · drag a file onto the preview to add another</div>
-                    <ClipStrip
-                      clips={clips}
-                      selectedClipId={selectedClipId}
-                      onSelect={selectClip}
-                      onReorder={reorderClip}
-                      onRemove={removeClip}
-                      onDuplicate={duplicateClip}
-                      onTrim={trimClip}
-                      onAddClip={addClipClick}
-                      onAddBlank={addBlankClip}
-                      onAddFromLibrary={() => setLibraryOpen('clip')}
-                      zOrder={clipZOrder}
-                      onMoveZ={moveClipZ}
-                      selectedBoundary={selectedBoundary}
-                      onSelectBoundary={setSelectedBoundary}
-                      onTransitionDur={setTransitionDur}
-                      onRandomizeTransitions={randomizeTransitions}
-                    />
-                  </div>
-                )}
-
-                {mediaKind && (
-                  <ProjectTimeline
-                    duration={timelineDuration}
-                    layers={displayLayers}
-                    currentSec={currentSec}
-                    selectedLayerId={selectedLayerId}
-                    selectedAttachmentId={selectedAttachmentId}
-                    selectedZoomKfId={selectedZoomKfId}
-                    selectedSpeedIdx={selectedSpeedIdx}
-                    clipExtents={clipExtents}
-                    clipEdges={clipEdges}
-                    selectedClipId={selectedClipId}
-                    getClipBlob={getClipBlob}
-                    onSelectClip={selectClip}
-                    onMoveClip={moveClipToOutput}
-                    markers={markers}
-                    selectedMarkerId={selectedMarkerId}
-                    onSelectMarker={selectMarker}
-                    onMoveMarker={moveMarker}
-                    onRemoveMarker={removeMarker}
-                    onAddMarkerAt={addMarkerAt}
-                    guideSettings={effectiveGuides}
-                    onScrub={onScrub}
-                    onSelectLayer={selectLayer}
-                    onEditCaption={updateCaptionEl}
-                    onSelectAttachment={selectAttachment}
-                    onEditAttachment={updateAttachment}
-                    onEditBanner={updateBanner}
-                    onSelectZoomKf={selectZoomKf}
-                    onEditZoomKf={updateZoomKf}
-                    onSelectSpeedPoint={selectSpeedPoint}
-                    onAddSpeedPoint={addSpeedPoint}
-                    onMoveSpeedPoint={moveSpeedPoint}
-                    onRemoveSpeedPoint={removeSpeedPoint}
-                    onEditSketch={updateSketchEl}
-                    onEditHighlighter={updateHighlighterEl}
-                    onEditDramatic={updateDramaticEl}
-                    onEditSticker={updateStickerEl}
-                    onEditMusic={updateMusicEl}
-                  />
-                )}
-
-                {/* Transport, add, view and export now live in the sticky bar at
-                    the top of this card — see above. */}
-                <p className="text-xs text-[var(--color-text-secondary)] mt-2 font-mono">{status}</p>
-              </div>
-            </section>
-
-            {/* ---- Controls ----
-                 The rail scrolls on its own and sticks under the header, so the
-                 preview never leaves the screen while you dig through properties. */}
-            <aside
-              className="space-y-4 lg:sticky lg:overflow-y-auto lg:overscroll-contain lg:pr-1"
-              style={{
-                top: '60px',
-                maxHeight: fullscreen ? 'calc(100dvh - 76px)' : 'calc(72dvh - 24px)',
-              }}
-            >
-              {/* Layers list */}
-              <Panel title="Layers" badge={layers.length > 0 ? `${layers.length}` : undefined}>
-                {layers.length === 0 ? (
-                  <p className="text-xs text-[var(--color-text-secondary)]">
-                    {mediaKind ? 'Nothing yet — use “+ Add” in the toolbar above the preview.' : 'Upload a photo or video to begin.'}
-                  </p>
-                ) : (
-                  <div className="space-y-1">
-                    {displayLayers.map((l) => {
-                      const isSel = l.id === selectedLayerId;
-                      const icon =
-                        l.kind === 'banner'
-                          ? '⚔️'
-                          : l.kind === 'zoom'
-                            ? '🔍'
-                            : l.kind === 'timemachine'
-                              ? '⏱️'
-                              : l.kind === 'sketch'
-                                ? '✏️'
-                                : l.kind === 'sticker'
-                                  ? l.el.source === 'video'
-                                    ? '🎬'
-                                    : '🖼️'
-                                : l.kind === 'highlighter'
-                                  ? '🖍️'
-                                  : l.kind === 'music'
-                                    ? '🎵'
-                                  : l.kind === 'dramatic'
-                                    ? l.el.mode === 'inverse'
-                                      ? '◱'
-                                      : l.el.mode === 'reflection'
-                                        ? '🔃'
-                                        : '🔠'
-                                    : l.el.kind === 'typewriter'
-                                      ? '⌨️'
-                                      : '💬';
-                      const label =
-                        l.kind === 'caption'
-                          ? l.el.text.split('\n')[0] || l.name
-                          : l.kind === 'dramatic'
-                            ? (l.el.text || l.name).toUpperCase()
-                            : l.name;
-                      // Captions/dramatic words are self-labelling from their text; everything
-                      // else carries a plain `name` (or, for audio, its file name) worth renaming.
-                      const isRenamable = l.kind !== 'caption' && l.kind !== 'dramatic';
-                      const isRenaming = renamingLayerId === l.id;
-                      // Reordering is itself a positional edit, so a lock stops it too.
-                      const canMove =
-                        l.kind !== 'zoom' && l.kind !== 'timemachine' && l.kind !== 'music' && !l.locked;
-                      return (
-                        <div key={l.id} className={`flex items-center gap-1.5 px-2 py-1.5 rounded-md border ${isSel ? 'border-[var(--color-primary-green)] bg-[var(--color-glass-hover)]' : 'border-[var(--color-glass-border)]'}`}>
-                          {isRenaming ? (
-                            <input
-                              ref={renameLayerRef}
-                              value={renameLayerText}
-                              onChange={(e) => setRenameLayerText(e.target.value)}
-                              onBlur={commitLayerRename}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault();
-                                  commitLayerRename();
-                                } else if (e.key === 'Escape') {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  setRenamingLayerId(null);
-                                }
-                              }}
-                              className="flex-1 min-w-0 px-1.5 py-0.5 rounded bg-[var(--color-bg-surface)] border border-[var(--color-primary-green)] text-[13px]"
-                            />
-                          ) : (
-                            <button
-                              onClick={() => selectLayer(l.id)}
-                              onDoubleClick={() => isRenamable && startLayerRename(l.id, label)}
-                              title={isRenamable ? 'Double-click to rename' : undefined}
-                              className={`flex items-center gap-2 text-left text-[13px] min-w-0 flex-1 ${l.hidden ? 'opacity-45' : ''}`}
-                            >
-                              <span aria-hidden>{icon}</span>
-                              <span className={`truncate ${l.hidden ? 'line-through decoration-[var(--color-text-muted)]' : ''}`}>{label}</span>
-                              {(l.kind === 'zoom' || l.kind === 'timemachine') && <span className="text-[10px] text-[var(--color-text-muted)]">base</span>}
-                            </button>
-                          )}
-                          {!isRenaming && canMove && (
-                            <>
-                              <button onClick={() => moveLayer(l.id, 1)} title="Bring forward" className="text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] px-1">↑</button>
-                              <button onClick={() => moveLayer(l.id, -1)} title="Send backward" className="text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] px-1">↓</button>
-                            </>
-                          )}
-                          <button
-                            onClick={() => toggleLayerFlag(l.id, 'hidden')}
-                            title={l.hidden ? 'Show this layer' : 'Hide from the output (preview and export)'}
-                            aria-label={l.hidden ? `Show ${label}` : `Hide ${label}`}
-                            aria-pressed={!!l.hidden}
-                            className={`px-1 text-[13px] leading-none ${l.hidden ? 'text-[var(--color-text-muted)]' : 'text-[var(--color-primary-green)]'} hover:opacity-80`}
-                          >
-                            <span aria-hidden>{l.hidden ? '🚫' : '👁'}</span>
-                          </button>
-                          <button
-                            onClick={() => toggleLayerFlag(l.id, 'locked')}
-                            title={l.locked ? 'Unlock — allow moving, resizing, retiming and deleting' : 'Lock against moving, resizing, retiming and deleting'}
-                            aria-label={l.locked ? `Unlock ${label}` : `Lock ${label}`}
-                            aria-pressed={!!l.locked}
-                            className={`px-1 text-[13px] leading-none ${l.locked ? 'text-[var(--color-primary-blue)]' : 'text-[var(--color-text-muted)]'} hover:opacity-80`}
-                          >
-                            <span aria-hidden>{l.locked ? '🔒' : '🔓'}</span>
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </Panel>
-
-              {/* Selected-layer property panel */}
-              {selectedLayer && (
-                <Panel
-                  title={
-                    selectedLayer.kind === 'banner'
-                      ? 'Entrance Banner'
-                      : selectedLayer.kind === 'zoom'
-                        ? 'Zoom'
-                        : selectedLayer.kind === 'timemachine'
-                          ? 'Time Machine'
-                        : selectedLayer.kind === 'sketch'
-                          ? 'Sketch'
-                          : selectedLayer.kind === 'sticker'
-                            ? selectedLayer.el.source === 'video'
-                              ? 'Video sticker'
-                              : 'Image sticker'
-                          : selectedLayer.kind === 'highlighter'
-                            ? 'Highlighter'
-                            : selectedLayer.kind === 'music'
-                              ? 'Audio track'
-                            : selectedLayer.kind === 'dramatic'
-                              ? selectedLayer.el.mode === 'inverse'
-                                ? 'Inverse word'
-                                : selectedLayer.el.mode === 'reflection'
-                                  ? 'Reflection word'
-                                  : 'Dramatic word'
-                              : selectedLayer.el.kind === 'typewriter'
-                                ? 'Typewriter'
-                                : 'Caption'
-                  }
-                >
-                  {selectedLayer.kind === 'caption' && (
-                    <CaptionPanel
-                      layer={selectedLayer as CaptionLayer}
-                      duration={timelineDuration}
-                      selectedAttachmentId={selectedAttachmentId}
-                      onEdit={(patch) => updateCaptionEl(selectedLayer.id, patch)}
-                      onAddAttachment={(type) => addAttachment(selectedLayer.id, type)}
-                      onSelectAttachment={(attId) => selectAttachment(selectedLayer.id, attId)}
-                      onEditAttachment={(attId, patch) => updateAttachment(selectedLayer.id, attId, patch)}
-                      onRemoveAttachment={(attId) => removeAttachment(selectedLayer.id, attId)}
-                      onRemove={() => requestDelete(selectedLayer.id)}
-                    />
-                  )}
-                  {selectedLayer.kind === 'banner' && (
-                    <BannerPanel
-                      layer={selectedLayer as BannerLayer}
-                      duration={timelineDuration}
-                      conflict={bannerConflict}
-                      onEdit={(patch) => updateBanner(selectedLayer.id, patch)}
-                      onEditStyle={(patch) => updateBannerStyle(selectedLayer.id, patch)}
-                      onRemove={() => requestDelete(selectedLayer.id)}
-                    />
-                  )}
-                  {selectedLayer.kind === 'zoom' && (
-                    <ZoomPanel
-                      layer={selectedLayer as ZoomLayer}
-                      duration={timelineDuration}
-                      ratio={ratio}
-                      srcDims={srcDims}
-                      selectedKfId={selectedZoomKfId}
-                      onAddKeyframe={addZoomKeyframe}
-                      onSelectKf={(kfId) => selectZoomKf(selectedLayer.id, kfId)}
-                      onEditKf={(kfId, patch) => updateZoomKf(selectedLayer.id, kfId, patch)}
-                      onRemoveKf={(kfId) => removeZoomKf(selectedLayer.id, kfId)}
-                      onRemoveLayer={() => requestDelete(selectedLayer.id)}
-                    />
-                  )}
-                  {selectedLayer.kind === 'timemachine' && (
-                    <TimeMachinePanel
-                      layer={selectedLayer as TimeMachineLayer}
-                      selectedIdx={selectedSpeedIdx}
-                      onAddRegion={addSpeedRegion}
-                      onSetPointSpeed={setSpeedPointSpeed}
-                      onRemovePoint={(idx) => removeSpeedPoint(selectedLayer.id, idx)}
-                      onClear={clearSpeedCurve}
-                      onEditLayer={(patch) => updateTimeMachine(selectedLayer.id, patch)}
-                      onRemoveLayer={() => requestDelete(selectedLayer.id)}
-                    />
-                  )}
-                  {selectedLayer.kind === 'sketch' && (
-                    <SketchPanel
-                      layer={selectedLayer as SketchLayer}
-                      pen={pen}
-                      onPen={(patch) => setPen((p) => ({ ...p, ...patch }))}
-                      onCommitStroke={(s) => commitSketchStroke(selectedLayer.id, s)}
-                      onUndoStroke={() => undoSketchStroke(selectedLayer.id)}
-                      onClearStrokes={() => clearSketchStrokes(selectedLayer.id)}
-                      onEdit={(patch) => updateSketchEl(selectedLayer.id, patch)}
-                      onRemove={() => requestDelete(selectedLayer.id)}
-                    />
-                  )}
-                  {selectedLayer.kind === 'highlighter' && (
-                    <HighlighterPanel
-                      layer={selectedLayer as HighlighterLayer}
-                      duration={timelineDuration}
-                      onEdit={(patch) => updateHighlighterEl(selectedLayer.id, patch)}
-                      onRemove={() => requestDelete(selectedLayer.id)}
-                    />
-                  )}
-                  {selectedLayer.kind === 'dramatic' && (
-                    <DramaticPanel
-                      layer={selectedLayer as DramaticLayer}
-                      duration={timelineDuration}
-                      onEdit={(patch) => updateDramaticEl(selectedLayer.id, patch)}
-                      onRemove={() => requestDelete(selectedLayer.id)}
-                    />
-                  )}
-                  {selectedLayer.kind === 'sticker' && (
-                    <StickerPanel
-                      layer={selectedLayer as StickerLayer}
-                      duration={timelineDuration}
-                      cropping={croppingId === selectedLayer.id}
-                      onEdit={(patch) => updateStickerEl(selectedLayer.id, patch)}
-                      onToggleCrop={() => setCroppingId((c) => (c === selectedLayer.id ? null : selectedLayer.id))}
-                      onRemove={() => requestDelete(selectedLayer.id)}
-                    />
-                  )}
-                  {selectedLayer.kind === 'music' && (
-                    <MusicPanel
-                      key={selectedLayer.id}
-                      el={selectedLayer.el}
-                      onEdit={(patch, discrete) => {
-                        if (discrete) sealDiscrete();
-                        updateMusicEl(selectedLayer.id, patch);
-                      }}
-                    />
-                  )}
-                </Panel>
-              )}
-
-              {/* Selected clip boundary: its transition type + duration */}
-              {selectedBoundary !== null && selectedBoundary > 0 && selectedBoundary < clips.length && (
-                <Panel title="Transition">
-                  <TransitionPanel
-                    key={selectedBoundary}
-                    clips={clips}
-                    index={selectedBoundary}
-                    onEdit={setTransition}
-                    onRandomizeAll={randomizeTransitions}
-                  />
-                </Panel>
-              )}
-
-              {/* Everything about the selected base clip in ONE panel. These were
-                  three sibling panels ("Clip placement" / "Clip audio" / "Clip
-                  colour"), so selecting a clip pushed the layer properties a
-                  screenful down the rail. */}
-              {selectedClip && (
-                <Panel title="Clip" badge={selectedClip.name}>
-                  <Section title="Placement">
-                    <ClipPlacementPanel
-                      key={selectedClip.id}
-                      clip={selectedClip}
-                      cropping={cropClipId === selectedClip.id}
-                      placed={selectedClip.transform !== undefined || selectedClip.crop !== undefined}
-                      cropped={hasUserCrop(selectedClip)}
-                      blank={isBlank(selectedClip)}
-                      pinned={clips.some((c) => c.baseStart !== undefined)}
-                      start={clipStarts[clips.indexOf(selectedClip)] ?? 0}
-                      length={clipLen(selectedClip)}
-                      baseDuration={duration}
-                      zIndex={clipZOrder.indexOf(selectedClip.id) + 1}
-                      clipCount={clips.length}
-                      onMove={(t) => moveClipTo(selectedClip.id, t)}
-                      onMoveZ={(dir) => moveClipZ(selectedClip.id, dir)}
-                      onReflow={reflowClips}
-                      onToggleCrop={() => setCropClipId((c) => (c === selectedClip.id ? null : selectedClip.id))}
-                      onUncrop={() => uncropClip(selectedClip)}
-                      onReset={() => resetClipPlacement(selectedClip.id)}
-                    />
-                  </Section>
-
-                  {/* A still's on-screen length is a property of THIS clip, so it
-                      belongs here — it used to hide in the Output panel. */}
-                  {selectedClip.kind === 'image' && (() => {
-                    const target = selectedClip;
-                    const len = clipLen(target);
-                    // Slider for a quick coarse set; the number field types an exact,
-                    // frame-precise length (e.g. 3.03s) without snapping to 0.5s steps.
-                    const setLen = (v: number) => {
-                      if (!Number.isFinite(v)) return;
-                      const c = Math.max(MIN_CLIP_LEN, Math.min(IMAGE_CLIP_MAX, v));
-                      setImageDuration(c);
-                      trimClip(target.id, { out: c });
-                    };
-                    return (
-                      <Section title="Length">
-                        <Field label="Seconds on screen">
-                          <div className="flex items-center gap-2">
-                            <input type="range" min={0.5} max={20} step={0.1} value={Math.min(20, len)} onChange={(e) => setLen(Number(e.target.value))} className="flex-1 accent-[var(--color-primary-green)]" />
-                            <NumberInput
-                              min={MIN_CLIP_LEN}
-                              max={IMAGE_CLIP_MAX}
-                              step={0.01}
-                              value={Number(len.toFixed(2))}
-                              onChange={setLen}
-                              className="w-20 px-2 py-1 rounded-md bg-[var(--color-bg-elevated)] border border-[var(--color-glass-border)] text-sm text-right tabular-nums"
-                            />
-                            <span className="text-xs text-[var(--color-text-muted)]">s</span>
-                          </div>
-                        </Field>
-                      </Section>
-                    );
-                  })()}
-
-                  {/* Speed is per-clip and only means anything for moving
-                      footage — a still is already a held frame. It sits above
-                      Audio because changing it changes the clip's length, which
-                      is a structural edit, not a mix one. */}
-                  {selectedClip.kind === 'video' && (
-                    <Section title="Speed">
-                      <ClipSpeedPanel
-                        key={selectedClip.id}
-                        clip={selectedClip}
-                        onEdit={(patch, discrete) => editClip(selectedClip.id, patch, discrete)}
-                      />
-                    </Section>
-                  )}
-
-                  {selectedClip.kind === 'video' && (
-                    <Section title="Audio">
-                      <ClipPanel
-                        key={selectedClip.id}
-                        clip={selectedClip}
-                        onEdit={(patch, discrete) => editClip(selectedClip.id, patch, discrete)}
-                      />
-                    </Section>
-                  )}
-
-                  <Section title="Colour">
-                    <GradePanel
-                      key={selectedClip.id}
-                      grade={selectedClip.grade ?? NEUTRAL_GRADE}
-                      onChange={(g, discrete) => editClip(selectedClip.id, { grade: g }, discrete)}
-                    />
-                  </Section>
-                </Panel>
-              )}
-
-              {/* Timeline markers — an editing aid; nothing here is rendered. */}
-              {mediaKind && (
-                <Panel title="Markers" badge={markers.length > 0 ? `${markers.length}` : undefined} collapsible defaultOpen={markers.length > 0}>
-                  <MarkerPanel
-                    markers={markers}
-                    duration={timelineDuration}
-                    selectedId={selectedMarkerId}
-                    onSelect={selectMarker}
-                    onEdit={editMarker}
-                    onRemove={removeMarker}
-                    onAdd={addMarkerAtPlayhead}
-                  />
-                </Panel>
-              )}
-
-              {/* Set-and-forget project settings. Collapsed by default so they stop
-                  competing for rail space with the thing you actually selected. */}
-              <Panel title="Output" collapsible defaultOpen={!mediaKind}>
-                <Field label="Aspect ratio">
-                  <ChoiceGrid cols={2} value={ratio} options={RATIO_LABELS} onChange={(v) => { sealDiscrete(); setRatio(v); }} />
-                </Field>
-                <Field label="Fill mode (when input ratio ≠ output)">
-                  <ChoiceGrid cols={3} value={fillMode} options={FILL_LABELS} onChange={(v) => { sealDiscrete(); setFillMode(v); }} />
-                </Field>
-                {mediaKind && (
-                  <Section title="Colour grade (global)">
-                    <p className="text-[11px] text-[var(--color-text-muted)]">
-                      Over the whole output (every clip + overlay), on top of any per-clip grade.
-                    </p>
-                    <GradePanel
-                      grade={globalGrade}
-                      onChange={(g, discrete) => {
-                        if (discrete) sealDiscrete();
-                        setGlobalGrade(g);
-                      }}
-                    />
-                  </Section>
-                )}
-              </Panel>
-
-              <Panel title="Caption defaults" collapsible defaultOpen={false}>
-                <p className="text-[11px] text-[var(--color-text-muted)]">
-                  Starting font-boil pool + even-sizing for <em>newly added</em> captions. Each caption keeps its own — change one in its panel without touching the rest.
-                </p>
-                <Field label="Default pool for new captions">
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {FONT_POOLS.map((p) => (
-                      <button
-                        key={p.id}
-                        onClick={() => { sealDiscrete(); setBoilPool(p.id); }}
-                        className={`px-1 py-2 rounded-md text-[11px] border ${boilPool === p.id ? 'border-[var(--color-primary-green)] bg-[var(--color-glass-hover)]' : 'border-[var(--color-glass-border)]'}`}
-                      >
-                        {p.label}
-                      </button>
-                    ))}
-                  </div>
-                </Field>
-                <label className="flex items-center gap-2 text-xs text-[var(--color-text-secondary)]">
-                  <input type="checkbox" checked={normalize} onChange={(e) => { sealDiscrete(); setNormalize(e.target.checked); }} />
-                  Even sizing by default (normalize each font to a consistent height)
-                </label>
-              </Panel>
-
-              <Panel title="Sound effects" collapsible defaultOpen={false} badge={sfxEnabled ? 'on' : 'off'}>
-                <label className="flex items-center gap-2 text-xs text-[var(--color-text-secondary)]">
-                  <input type="checkbox" checked={sfxEnabled} onChange={(e) => { sealDiscrete(); setSfxEnabled(e.target.checked); }} />
-                  Enable (banner slash, caption riffle/keys, zoom whoosh, sketch pencil)
-                </label>
-                {sfxEnabled && (
-                  <Slider label={`SFX volume — ${Math.round(sfxVolume * 100)}%`} min={0} max={1} step={0.05} value={sfxVolume} onChange={setSfxVolume} />
-                )}
-              </Panel>
-            </aside>
-          </div>
+          {guideLines.map((g, i) => (
+            <i
+              key={i}
+              className="cam-guide"
+              data-axis={g.axis}
+              style={{ [g.axis === 'x' ? 'left' : 'top']: `${g.at * 100}%` }}
+            />
+          ))}
         </div>
 
-        {/* find & replace across caption / typewriter text (Cmd/Ctrl+F) */}
-        {findOpen && (
-          <FindReplace
-            captions={captionsForFind}
-            onReveal={selectLayer}
-            onReplaceOne={replaceOneCaption}
-            onReplaceAll={replaceAllCaptions}
-            onClose={() => setFindOpen(false)}
-          />
+        {(editingZoom || selection.crop) && (
+          <div className="cam-mode">
+            {editingZoom ? 'It zooms in on what is in the box' : 'Drag the corners to crop'}
+            <Button variant="primary" onClick={() => (editingZoom ? clearZoomEdit() : select({ crop: false }))}>
+              Done
+            </Button>
+          </div>
         )}
+      </section>
 
-        {/* keyboard-shortcuts reference (info button, or "/") */}
-        {helpOpen && <HelpPanel onClose={() => setHelpOpen(false)} />}
+      {/* ---- The timeline ---- */}
+      <section className="cam-deck" aria-label="Timeline">
+        <div className="cam-desk" inert={!started || exporting}>
+          <Divider height={deck} onHeight={(px) => setTimelineHeight(Math.max(TIMELINE_MIN, Math.min(tallest, px)))} />
+          <div className="cam-tools">
+            <div>
+              <button className="cam-tool" title="Split (S)" aria-label="Split" onClick={splitAtPlayhead}>
+                <Glyph name="scissors" size={19} weight={2.1} />
+              </button>
+              <button
+                className="cam-tool"
+                title={`Duplicate (${shortcut('D')})`}
+                aria-label="Duplicate"
+                disabled={!selectedClip && (!selectedLayer || oneOnly(selectedLayer))}
+                onClick={duplicateSelected}
+              >
+                <Glyph name="copy" size={18} weight={2.1} />
+              </button>
+              <button
+                className="cam-tool"
+                title="Delete (⌫)"
+                aria-label="Delete"
+                disabled={!selectedClip && !selectedLayer && (cutAt === null || transitionAt(clips, cutAt).kind === 'cut')}
+                onClick={deleteSelected}
+              >
+                <Glyph name="trash-2" size={19} weight={2} />
+              </button>
+            </div>
+            <div className="cam-play">
+              <time>{clockTenths(currentSec)}</time>
+              <button className="cam-tool" title="Back to the start" aria-label="Play from the start" onClick={playFromStart}>
+                <Glyph name="skip-back" size={18} filled />
+              </button>
+              <button className="cam-tool" title="Space" aria-label={isPlaying ? 'Pause' : 'Play'} onClick={togglePlay}>
+                <Glyph name={isPlaying ? 'pause' : 'play'} size={25} filled />
+              </button>
+              <time>{clockTenths(timelineDuration)}</time>
+            </div>
+            <div>
+              <Menu
+                className="cam-tool"
+                title="Guides"
+                label={<Glyph name="magnet" size={18} weight={2.1} />}
+              >
+                <MenuItem checked={guidesOn} onSelect={() => setGuidesOn((v) => !v)}>
+                  Guides and Snapping
+                </MenuItem>
+                <MenuItem checked={showSafeZones} onSelect={() => setShowSafeZones((v) => !v)}>
+                  Safe Zones
+                </MenuItem>
+                <MenuGroup title="On the picture, line up with">
+                  {GUIDE_TOGGLES.map(guideItem)}
+                </MenuGroup>
+                <MenuGroup title="On the timeline, line up with">
+                  {TIME_GUIDE_TOGGLES.map(guideItem)}
+                </MenuGroup>
+              </Menu>
+              <label className="cam-zoom" title={`Zoom the timeline (${COMMAND} and scroll)`}>
+                <Glyph name="zoom-out" size={15} />
+                <Track
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={Math.log(timelineZoom) / Math.log(MAX_ZOOM)}
+                  aria-label="Timeline zoom"
+                  aria-valuetext={`${timelineZoom.toFixed(1)}×`}
+                  onChange={(e) => setTimelineZoom(MAX_ZOOM ** Number(e.target.value))}
+                />
+                <Glyph name="zoom-in" size={15} />
+              </label>
+            </div>
+          </div>
+          {started && (
+            <ProjectTimeline
+              duration={timelineDuration}
+              layers={displayLayers}
+              currentSec={currentSec}
+              zoom={timelineZoom}
+              onZoom={setTimelineZoom}
+              selectedLayerId={selectedLayerId}
+              selectedAttachmentId={selectedAttachmentId}
+              selectedZoomKfId={selectedZoomKfId}
+              selectedSpeedIdx={selectedSpeedIdx}
+              clipExtents={clipExtents}
+              clipEdges={clipEdges}
+              clipsPinned={clips.some((c) => c.baseStart !== undefined)}
+              selectedClipId={selectedClipId}
+              selectedCut={selectedBoundary}
+              addClip={
+                <Menu className="cam-tool" title="Add a clip" label={<Glyph name="plus" size={20} weight={2.4} />}>
+                  <MenuItem icon="image-plus" onSelect={() => addClip('file')}>
+                    Photo or Video
+                  </MenuItem>
+                  <MenuItem icon="library-big" onSelect={() => addClip('library')}>
+                    From Library
+                  </MenuItem>
+                  <MenuItem icon="square" onSelect={() => addClip('blank')}>
+                    Blank Clip
+                  </MenuItem>
+                </Menu>
+              }
+              getClipBlob={getClipBlob}
+              getMusicBlob={getMusicBlob}
+              onSelectClip={selectClip}
+              onMoveClip={moveClipToOutput}
+              onTrimClip={trimClip}
+              onReorderClip={reorderClip}
+              onSelectCut={selectCut}
+              onCutLength={setTransitionDur}
+              markers={markers}
+              selectedMarkerId={selectedMarkerId}
+              onSelectMarker={selectMarker}
+              onMoveMarker={moveMarker}
+              onRemoveMarker={removeMarker}
+              onAddMarkerAt={addMarkerAt}
+              guideSettings={effectiveGuides}
+              onScrub={onScrub}
+              onSelectLayer={selectLayer}
+              onEditCaption={updateCaptionEl}
+              onSelectAttachment={selectAttachment}
+              onEditAttachment={updateAttachment}
+              onEditBanner={updateBanner}
+              onSelectZoomKf={selectZoomKf}
+              onEditZoomKf={updateZoomKf}
+              onSelectSpeedPoint={selectSpeedPoint}
+              onAddSpeedPoint={addSpeedPoint}
+              onMoveSpeedPoint={moveSpeedPoint}
+              onRemoveSpeedPoint={removeSpeedPoint}
+              onEditSketch={updateSketchEl}
+              onEditHighlighter={updateHighlighterEl}
+              onEditDramatic={updateDramaticEl}
+              onEditSticker={updateStickerEl}
+              onEditMusic={updateMusicEl}
+            />
+          )}
+        </div>
+        <ExportCard
+          stage={stage}
+          progress={progress}
+          url={downloadUrl}
+          name={downloadName}
+          onCancel={cancelExport}
+          onDone={() => setDownloadUrl(null)}
+        />
+      </section>
 
-        {/* asset-library browser (choose from library / upload new) */}
-        {libraryOpen && (
-          <LibraryBrowser
-            title={LIBRARY_INTENT_TITLE[libraryOpen]}
-            emptyHint={LIBRARY_INTENT_EMPTY[libraryOpen]}
-            entries={library.filter((e) => LIBRARY_INTENT_MEDIA[libraryOpen].includes(e.media))}
-            accept={LIBRARY_INTENT_ACCEPT[libraryOpen]}
-            onClose={() => setLibraryOpen(null)}
-            onUploadNew={() => libraryUploadNew(libraryOpen)}
-            onUploadFile={(file) => libraryUploadFile(libraryOpen, file)}
-            onPick={libraryPick}
-            onRename={libraryRename}
-            onDelete={libraryDelete}
-          />
-        )}
-
-        {/* delete-layer confirmation dialog */}
-        {confirmDeleteId &&
-          (() => {
-            const target = layers.find((l) => l.id === confirmDeleteId);
-            if (!target) return null;
-            const label =
-              target.kind === 'caption'
-                ? target.el.text.split('\n')[0] || target.name
-                : target.kind === 'dramatic'
-                  ? (target.el.text || target.name).toUpperCase()
-                  : target.name;
-            return (
-              <div className="fixed inset-0 z-[60] flex items-center justify-center p-6" role="dialog" aria-modal="true">
-                <div className="absolute inset-0 bg-black/50" onClick={() => setConfirmDeleteId(null)} />
-                <div className="relative glass-card p-5 max-w-xs w-full text-center">
-                  <h2 className="text-base font-semibold mb-1">Delete layer?</h2>
-                  <p className="text-sm text-[var(--color-text-secondary)] mb-4">
-                    “{label}” will be removed. You can undo this with ⌘Z.
-                  </p>
-                  <div className="flex gap-2 justify-center">
-                    <button
-                      onClick={() => setConfirmDeleteId(null)}
-                      className="px-4 py-2 rounded-md bg-[var(--color-bg-elevated)] hover:bg-[var(--color-bg-surface)] text-sm font-medium"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      autoFocus
-                      onClick={() => {
-                        removeLayer(confirmDeleteId);
-                        setConfirmDeleteId(null);
-                      }}
-                      className="px-4 py-2 rounded-md bg-[rgba(255,80,80,0.92)] text-white text-sm font-semibold hover:bg-[rgba(255,80,80,1)]"
+      {/* ---- The settings: of whatever is selected, or else of the project ---- */}
+      <aside className="cam-side" aria-label="Settings" inert={!started || !showSettings || exporting}>
+        {selectedLayer ? (
+          <>
+            <InspectorHead
+              key={selectedLayer.id}
+              title={layerLabel(selectedLayer)}
+              glyph={kindOf(selectedLayer).glyph}
+              tint={kindOf(selectedLayer).tint}
+              onBack={deselect}
+              onRename={canRename(selectedLayer) ? (name) => renameLayer(selectedLayer.id, name) : undefined}
+              menu={
+                <>
+                  <MenuItem
+                    icon="copy"
+                    hint={shortcut('D')}
+                    disabled={oneOnly(selectedLayer)}
+                    onSelect={() => duplicateLayer(selectedLayer.id)}
+                  >
+                    Duplicate
+                  </MenuItem>
+                  <MenuItem
+                    icon={selectedLayer.hidden ? 'eye' : 'eye-off'}
+                    onSelect={() => toggleLayerFlag(selectedLayer.id, 'hidden')}
+                  >
+                    {selectedLayer.hidden ? 'Show' : 'Hide'}
+                  </MenuItem>
+                  <MenuItem
+                    icon={selectedLayer.locked ? 'lock-open' : 'lock'}
+                    onSelect={() => toggleLayerFlag(selectedLayer.id, 'locked')}
+                  >
+                    {selectedLayer.locked ? 'Unlock' : 'Lock'}
+                  </MenuItem>
+                  {!oneOnly(selectedLayer) && !selectedLayer.locked && (
+                    <MenuGroup>
+                      <MenuItem icon="arrow-up" onSelect={() => moveLayer(selectedLayer.id, 1)}>
+                        Bring Forward
+                      </MenuItem>
+                      <MenuItem icon="arrow-down" onSelect={() => moveLayer(selectedLayer.id, -1)}>
+                        Send Backward
+                      </MenuItem>
+                    </MenuGroup>
+                  )}
+                  <MenuGroup>
+                    <MenuItem
+                      icon="trash-2"
+                      hint="⌫"
+                      danger
+                      disabled={selectedLayer.locked}
+                      onSelect={() => requestDelete(selectedLayer.id)}
                     >
                       Delete
-                    </button>
-                  </div>
-                </div>
+                    </MenuItem>
+                  </MenuGroup>
+                </>
+              }
+            />
+            <div className="cam-scroll" key={`layer ${selectedLayer.id}`}>
+              {selectedLayer.hidden && (
+                <Flag glyph="eye-off" undo="Show" onUndo={() => toggleLayerFlag(selectedLayer.id, 'hidden')}>
+                  Hidden, so it isn’t in the video
+                </Flag>
+              )}
+              {selectedLayer.locked && (
+                <Flag glyph="lock" undo="Unlock" onUndo={() => toggleLayerFlag(selectedLayer.id, 'locked')}>
+                  Locked where it is
+                </Flag>
+              )}
+              {selectedLayer.kind === 'caption' && (
+                <CaptionPanel
+                  layer={selectedLayer as CaptionLayer}
+                  duration={timelineDuration}
+                  selectedAttachmentId={selectedAttachmentId}
+                  onEdit={(patch) => updateCaptionEl(selectedLayer.id, patch)}
+                  onAddAttachment={(type) => addAttachment(selectedLayer.id, type)}
+                  onSelectAttachment={(attId) => selectAttachment(selectedLayer.id, attId)}
+                  onEditAttachment={(attId, patch) => updateAttachment(selectedLayer.id, attId, patch)}
+                  onRemoveAttachment={(attId) => removeAttachment(selectedLayer.id, attId)}
+                />
+              )}
+              {selectedLayer.kind === 'banner' && (
+                <BannerPanel
+                  layer={selectedLayer as BannerLayer}
+                  duration={timelineDuration}
+                  conflict={bannerConflict}
+                  onEdit={(patch) => updateBanner(selectedLayer.id, patch)}
+                  onEditStyle={(patch) => updateBannerStyle(selectedLayer.id, patch)}
+                />
+              )}
+              {selectedLayer.kind === 'zoom' && (
+                <ZoomPanel
+                  layer={selectedLayer as ZoomLayer}
+                  duration={timelineDuration}
+                  ratio={ratio}
+                  srcDims={srcDims}
+                  selectedKfId={selectedZoomKfId}
+                  onAddKeyframe={addZoomKeyframe}
+                  onSelectKf={(kfId) => selectZoomKf(selectedLayer.id, kfId)}
+                  onEditKf={(kfId, patch) => updateZoomKf(selectedLayer.id, kfId, patch)}
+                  onRemoveKf={(kfId) => removeZoomKf(selectedLayer.id, kfId)}
+                />
+              )}
+              {selectedLayer.kind === 'timemachine' && (
+                <TimeMachinePanel
+                  layer={selectedLayer as TimeMachineLayer}
+                  selectedIdx={selectedSpeedIdx}
+                  onAddRegion={addSpeedRegion}
+                  onSetPointSpeed={setSpeedPointSpeed}
+                  onRemovePoint={(idx) => removeSpeedPoint(selectedLayer.id, idx)}
+                  onClear={clearSpeedCurve}
+                  onEditLayer={(patch) => updateTimeMachine(selectedLayer.id, patch)}
+                />
+              )}
+              {selectedLayer.kind === 'sketch' && (
+                <SketchPanel
+                  layer={selectedLayer as SketchLayer}
+                  pen={pen}
+                  onPen={(patch) => setPen((p) => ({ ...p, ...patch }))}
+                  onCommitStroke={(s) => commitSketchStroke(selectedLayer.id, s)}
+                  onUndoStroke={() => undoSketchStroke(selectedLayer.id)}
+                  onClearStrokes={() => clearSketchStrokes(selectedLayer.id)}
+                  onEdit={(patch) => updateSketchEl(selectedLayer.id, patch)}
+                />
+              )}
+              {selectedLayer.kind === 'highlighter' && (
+                <HighlighterPanel
+                  layer={selectedLayer as HighlighterLayer}
+                  duration={timelineDuration}
+                  onEdit={(patch) => updateHighlighterEl(selectedLayer.id, patch)}
+                />
+              )}
+              {selectedLayer.kind === 'dramatic' && (
+                <DramaticPanel
+                  layer={selectedLayer as DramaticLayer}
+                  duration={timelineDuration}
+                  onEdit={(patch) => updateDramaticEl(selectedLayer.id, patch)}
+                />
+              )}
+              {selectedLayer.kind === 'sticker' && (
+                <StickerPanel
+                  layer={selectedLayer as StickerLayer}
+                  duration={timelineDuration}
+                  cropping={croppingId === selectedLayer.id}
+                  onEdit={(patch) => updateStickerEl(selectedLayer.id, patch)}
+                  onToggleCrop={() => select({ crop: !selection.crop })}
+                />
+              )}
+              {selectedLayer.kind === 'music' && (
+                <MusicPanel
+                  key={selectedLayer.id}
+                  el={selectedLayer.el}
+                  onEdit={(patch, discrete) => {
+                    if (discrete) sealDiscrete();
+                    updateMusicEl(selectedLayer.id, patch);
+                  }}
+                />
+              )}
+            </div>
+          </>
+        ) : selectedClip ? (
+          <>
+            <InspectorHead
+              title={selectedClip.name}
+              glyph={clipGlyph(selectedClip.kind)}
+              tint="media"
+              onBack={deselect}
+              menu={
+                <>
+                  <MenuItem icon="copy" hint={shortcut('D')} onSelect={() => duplicateClip(selectedClip.id)}>
+                    Duplicate
+                  </MenuItem>
+                  <MenuItem icon="clipboard" hint={shortcut('C')} onSelect={() => copyClip(selectedClip.id)}>
+                    Copy
+                  </MenuItem>
+                  {clips.length > 1 && (
+                    <MenuGroup>
+                      <MenuItem
+                        icon="arrow-left"
+                        disabled={clipAt <= 0}
+                        onSelect={() => reorderClip(clipAt, clipAt - 1)}
+                      >
+                        Move Earlier
+                      </MenuItem>
+                      <MenuItem
+                        icon="arrow-right"
+                        disabled={clipAt >= clips.length - 1}
+                        onSelect={() => reorderClip(clipAt, clipAt + 1)}
+                      >
+                        Move Later
+                      </MenuItem>
+                    </MenuGroup>
+                  )}
+                  <MenuGroup>
+                    <MenuItem icon="trash-2" hint="⌫" danger onSelect={() => removeClip(selectedClip.id)}>
+                      Delete
+                    </MenuItem>
+                  </MenuGroup>
+                </>
+              }
+            />
+            {clipTabs.length > 1 && (
+              <div className="cam-tabs">
+                <Segmented options={clipTabs} value={tab} onChange={setClipTab} />
               </div>
-            );
-          })()}
-      </div>
-  );
+            )}
+            <div className="cam-scroll" key={`${tab} ${selectedClip.id}`}>
+              {tab === 'clip' && isStill(selectedClip) && (
+                <Section>
+                  <Slider
+                    label="On screen for"
+                    exact="s"
+                    min={MIN_CLIP_LEN}
+                    max={Math.max(20, Math.ceil(clipLen(selectedClip)))}
+                    step={0.1}
+                    value={clipLen(selectedClip)}
+                    onChange={(sec) => {
+                      if (selectedClip.kind === 'image') setImageDuration(sec);
+                      trimClip(selectedClip.id, { out: sec });
+                    }}
+                  />
+                </Section>
+              )}
+              {tab === 'clip' && selectedClip.kind === 'video' && !isFrozen(selectedClip) && (
+                <Section title="Trim">
+                  <NumberField
+                    label="Starts at"
+                    min={0}
+                    max={round2(selectedClip.out - MIN_CLIP_LEN)}
+                    step={0.1}
+                    value={round2(selectedClip.in)}
+                    onChange={(sec) => trimClip(selectedClip.id, { in: sec })}
+                  />
+                  <NumberField
+                    label="Ends at"
+                    min={round2(selectedClip.in + MIN_CLIP_LEN)}
+                    max={round2(selectedClip.srcDuration)}
+                    step={0.1}
+                    value={round2(selectedClip.out)}
+                    onChange={(sec) => trimClip(selectedClip.id, { out: sec })}
+                  />
+                </Section>
+              )}
+              {tab === 'clip' && (
+                <ClipPlacementPanel
+                  clip={selectedClip}
+                  cropping={cropClipId === selectedClip.id}
+                  placed={selectedClip.transform !== undefined || selectedClip.crop !== undefined}
+                  cropped={hasUserCrop(selectedClip)}
+                  blank={isBlank(selectedClip)}
+                  pinned={clips.some((c) => c.baseStart !== undefined)}
+                  start={clipStarts[clipAt] ?? 0}
+                  length={clipLen(selectedClip)}
+                  baseDuration={duration}
+                  zIndex={clipZOrder.indexOf(selectedClip.id) + 1}
+                  clipCount={clips.length}
+                  onMove={(t) => moveClipTo(selectedClip.id, t)}
+                  onMoveZ={(dir) => moveClipZ(selectedClip.id, dir)}
+                  onReflow={reflowClips}
+                  onToggleCrop={() => select({ crop: !selection.crop })}
+                  onUncrop={() => uncropClip(selectedClip)}
+                  onReset={() => resetClipPlacement(selectedClip.id)}
+                />
+              )}
+              {tab === 'speed' && (
+                <ClipSpeedPanel
+                  clip={selectedClip}
+                  onEdit={(patch, discrete) => editClip(selectedClip.id, patch, discrete)}
+                />
+              )}
+              {tab === 'sound' && (
+                <ClipPanel
+                  clip={selectedClip}
+                  onEdit={(patch, discrete) => editClip(selectedClip.id, patch, discrete)}
+                />
+              )}
+              {tab === 'color' && (
+                <GradePanel
+                  grade={selectedClip.grade ?? NEUTRAL_GRADE}
+                  onChange={(g, discrete) => editClip(selectedClip.id, { grade: g }, discrete)}
+                />
+              )}
+            </div>
+          </>
+        ) : cutAt !== null ? (
+          <>
+            <InspectorHead
+              title="Transition"
+              glyph={glyphOf(transitionAt(clips, cutAt).kind)}
+              tint="motion"
+              onBack={deselect}
+            />
+            <div className="cam-scroll" key={`cut ${cutAt}`}>
+              <TransitionPanel
+                clips={clips}
+                index={cutAt}
+                onEdit={setTransition}
+                onRandomizeAll={randomizeTransitions}
+              />
+            </div>
+          </>
+        ) : (
+          <>
+            <InspectorHead title="Project" />
+            <div className="cam-scroll" key="project">
+              <Section title="Format">
+                <Choice
+                  label="Shape"
+                  value={ratio}
+                  options={RATIO_LABELS.map(({ key, label }) => ({ key, label }))}
+                  onChange={(v) => {
+                    sealDiscrete();
+                    setRatio(v);
+                  }}
+                />
+                <Choice
+                  label="Clips of another shape"
+                  value={fillMode}
+                  options={FILL_LABELS}
+                  onChange={(v) => {
+                    sealDiscrete();
+                    setFillMode(v);
+                  }}
+                />
+              </Section>
+              {layers.length > 0 && (
+                <LayerList layers={displayLayers} onSelect={selectLayer} onToggle={toggleLayerFlag} />
+              )}
+              <MarkerPanel
+                markers={markers}
+                duration={timelineDuration}
+                selectedId={selectedMarkerId}
+                onSelect={selectMarker}
+                onEdit={editMarker}
+                onRemove={removeMarker}
+                onAdd={addMarkerAtPlayhead}
+              />
+              <GradePanel
+                grade={globalGrade}
+                note="On top of whatever each clip has of its own."
+                onChange={(g, discrete) => {
+                  if (discrete) sealDiscrete();
+                  setGlobalGrade(g);
+                }}
+              />
+              <Section title="Sound Effects">
+                <Toggle
+                  label="Sound Effects"
+                  hint="Slashes, keys, whooshes and pencil strokes"
+                  checked={sfxEnabled}
+                  onChange={(v) => {
+                    sealDiscrete();
+                    setSfxEnabled(v);
+                  }}
+                />
+                {sfxEnabled && (
+                  <Slider
+                    label="Volume"
+                    shown={`${Math.round(sfxVolume * 100)}%`}
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={sfxVolume}
+                    onChange={setSfxVolume}
+                  />
+                )}
+              </Section>
+              <Section title="New Captions" note="The ones already added keep what they have.">
+                <Picker
+                  label="Fonts"
+                  value={boilPool}
+                  options={FONT_POOLS.map((p) => ({ key: p.id, label: p.label }))}
+                  onChange={(v) => {
+                    sealDiscrete();
+                    setBoilPool(v);
+                  }}
+                />
+                <Toggle
+                  label="Even Sizes"
+                  hint="Every font at the same height"
+                  checked={normalize}
+                  onChange={(v) => {
+                    sealDiscrete();
+                    setNormalize(v);
+                  }}
+                />
+              </Section>
+            </div>
+          </>
+        )}
+      </aside>
 
-  // Full-screen breaks out of the iPad frame + dock entirely (identical editor,
-  // just more room). Otherwise the editor lives inside the landscape iPad frame.
-  return fullscreen ? (
-    <div className="fixed inset-0 z-[80] overflow-auto ios-wallpaper" role="group" aria-label="Camera (full screen)">
-      {editorBody}
+      {!started && hydrated && (
+        <StartScreen
+          ratio={ratio}
+          onRatio={(r) => {
+            sealDiscrete();
+            setRatio(r);
+          }}
+          onFiles={() => clipInput.current?.click()}
+          onLibrary={() => setLibraryOpen('clip')}
+          onProject={() => projectInput.current?.click()}
+        />
+      )}
+
+      <p className="cam-toast" role="status" data-shown={notice.shown || undefined}>
+        <span key={notice.n}>{notice.text}</span>
+      </p>
+
+      {findOpen && (
+        <FindReplace
+          captions={captionsForFind}
+          onReveal={selectLayer}
+          onReplaceOne={replaceOneCaption}
+          onReplaceAll={replaceAllCaptions}
+          onClose={() => setFindOpen(false)}
+        />
+      )}
+      {helpOpen && <HelpPanel onClose={() => setHelpOpen(false)} />}
+      {libraryOpen && (
+        <LibraryBrowser
+          title={LIBRARY_INTENT_TITLE[libraryOpen]}
+          emptyHint={LIBRARY_INTENT_EMPTY[libraryOpen]}
+          entries={library.filter((e) => LIBRARY_INTENT_MEDIA[libraryOpen].includes(e.media))}
+          accept={LIBRARY_INTENT_ACCEPT[libraryOpen]}
+          onClose={() => setLibraryOpen(null)}
+          onUploadNew={() => libraryUploadNew(libraryOpen)}
+          onUploadFile={(file) => libraryUploadFile(libraryOpen, file)}
+          onPick={libraryPick}
+          onRename={libraryRename}
+          onDelete={libraryDelete}
+        />
+      )}
+      {askToDelete && (
+        <Alert
+          title={`Delete “${layerLabel(askToDelete)}”?`}
+          message={`You can bring it back with ${shortcut('Z')}.`}
+          action="Delete"
+          danger
+          onConfirm={() => removeLayer(askToDelete.id)}
+          onClose={() => setConfirmDeleteId(null)}
+        />
+      )}
+      {startingOver && (
+        <Alert
+          title="Start a new video?"
+          message="This one will be cleared from Camera. To keep it, save a project file first."
+          action="New Video"
+          danger
+          onConfirm={startOver}
+          onClose={() => setStartingOver(false)}
+        />
+      )}
+      {!libraryOpen && veil}
+
+      <FilePicker into={clipInput} accept="image/*,video/*" multiple onFiles={(fs) => void onFiles(fs)} />
+      <FilePicker into={stickerImageInput} accept="image/*" onFiles={([f]) => onStickerFile(f, 'image')} />
+      <FilePicker into={stickerVideoInput} accept="video/*" onFiles={([f]) => onStickerFile(f, 'video')} />
+      <FilePicker into={musicInput} accept="audio/*" onFiles={([f]) => onMusicFile(f)} />
+      <FilePicker
+        into={projectInput}
+        accept="application/json,.json"
+        onFiles={([f]) => void loadProjectFile(f)}
+      />
     </div>
-  ) : (
-    <IpadFrame orientation="landscape" ariaLabel="Camera">{editorBody}</IpadFrame>
+  );
+}
+
+/** Where a box measured in fractions of the picture goes on it. */
+/** Whether it can be seen at that moment, give or take a frame. */
+function onScreen(layer: Layer, sec: number): boolean {
+  const { start, end } = layerSpan(layer);
+  return sec > start - 0.04 && sec < end + 0.04;
+}
+
+const inFrame = (b: Box): CSSProperties => ({
+  left: `${b.x * 100}%`,
+  top: `${b.y * 100}%`,
+  width: `${b.w * 100}%`,
+  height: `${b.h * 100}%`,
+});
+
+/** Something about a layer that would otherwise be puzzling, and the way out of it. */
+function Flag({
+  glyph,
+  undo,
+  onUndo,
+  children,
+}: {
+  glyph: GlyphName;
+  undo: string;
+  onUndo: () => void;
+  children: string;
+}) {
+  return (
+    <div className="cam-flag">
+      <Glyph name={glyph} size={16} />
+      <span>{children}</span>
+      <button onClick={onUndo}>{undo}</button>
+    </div>
+  );
+}
+
+/** Not shown: something else on the page presses it. */
+function FilePicker({
+  into,
+  accept,
+  multiple,
+  onFiles,
+}: {
+  into: RefObject<HTMLInputElement | null>;
+  accept: string;
+  multiple?: boolean;
+  /** Never none. */
+  onFiles: (files: File[]) => void;
+}) {
+  return (
+    <input
+      ref={into}
+      type="file"
+      hidden
+      accept={accept}
+      multiple={multiple}
+      onChange={(e) => {
+        const files = Array.from(e.target.files ?? []);
+        e.target.value = '';
+        if (files.length > 0) onFiles(files);
+      }}
+    />
   );
 }

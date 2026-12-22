@@ -26,8 +26,9 @@ export interface AppDef {
   blurb: string;
   category: AppCategory;
   /**
-   * `light` for apps that are dark right up to the top edge, so the clock has
-   * to be white. Left out, the status bar follows the system's text colour.
+   * `light` for apps that are always dark, so the clock over them has to be
+   * white; their window gets the dark palette with it. Left out, both follow the
+   * system.
    */
   statusBar?: 'light';
   /** What the window is filled with until the app has loaded. */
@@ -80,7 +81,8 @@ export const APPS: readonly AppDef[] = [
     route: '/video/',
     blurb: 'The in-browser video editor.',
     category: 'creativity',
-    background: 'var(--color-bg-primary)',
+    statusBar: 'light',
+    background: '#000000',
     dock: true,
     load: () => import('../video/VideoApp.tsx'),
   },
