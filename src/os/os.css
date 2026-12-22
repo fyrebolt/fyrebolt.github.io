@@ -4,6 +4,125 @@
    it is being drawn. The proportions — bezel, corners, status bar, Home
    indicator — are measured off Apple's own iPadOS 26 press images. */
 
+/* ===== Status bar ===== */
+.status {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 100;
+  height: var(--status);
+  padding: 0 calc(25 * var(--u));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #fff;
+  font-size: max(11px, calc(13.2 * var(--u)));
+  font-weight: 590;
+  letter-spacing: -0.005em;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  transition: color 0.2s ease;
+}
+.screen[data-tone='app'] .status {
+  color: var(--color-text-primary);
+}
+.screen:not([data-status]) .status {
+  display: none;
+}
+.status-side {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+}
+.status-time {
+  margin-right: 0.12em;
+}
+.status-wifi {
+  height: 0.86em;
+}
+.status-battery {
+  height: 0.94em;
+}
+.status-back {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.3em 0.5em;
+  margin: -0.3em -0.35em;
+  border: 0;
+  border-radius: 0.6em;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.status-back svg {
+  height: 0.72em;
+}
+
+/* ===== Home indicator ===== */
+.indicator {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 110;
+  height: calc(var(--grip) * 1px);
+  --grip: 20;
+  display: block;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+}
+.indicator:active {
+  cursor: grabbing;
+}
+@media (pointer: coarse) {
+  .indicator {
+    --grip: 30;
+  }
+}
+.indicator-bar {
+  position: absolute;
+  left: 50%;
+  bottom: max(6px, calc(7 * var(--u)));
+  width: min(38%, calc(316 * var(--u)));
+  height: max(4px, calc(5 * var(--u)));
+  border-radius: 99px;
+  transform: translateX(-50%);
+  background: #fff;
+  opacity: 0;
+  transition:
+    opacity 0.25s ease,
+    background-color 0.2s ease,
+    scale 0.25s ease;
+}
+.screen[data-compact] .indicator-bar {
+  width: 36%;
+}
+.screen[data-tone='app'] .indicator-bar {
+  background: var(--color-text-primary);
+}
+.indicator[data-on] .indicator-bar {
+  opacity: 0.92;
+  /* Turns up once there is an app behind it. */
+  transition-delay: 0.16s, 0s, 0s;
+}
+.indicator[data-on]:hover .indicator-bar {
+  scale: 1 1.35;
+}
+.indicator:focus-visible {
+  outline: none;
+}
+.indicator:focus-visible .indicator-bar {
+  opacity: 1;
+  box-shadow: 0 0 0 4px var(--color-focus);
+}
+
+.screen[data-covered] .wallpaper {
+  visibility: hidden;
+}
+
 /* ===== App artwork ===== */
 .art {
   position: relative;
