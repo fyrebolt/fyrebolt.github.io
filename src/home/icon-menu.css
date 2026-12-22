@@ -1,0 +1,40 @@
+/* A held icon and its menu. See IconMenu.tsx. */
+.icon-menu {
+  position: absolute;
+  inset: 0;
+  z-index: 56;
+  background: rgba(10, 14, 32, 0.24);
+  backdrop-filter: blur(calc(16 * var(--u))) saturate(1.2);
+  -webkit-backdrop-filter: blur(calc(16 * var(--u))) saturate(1.2);
+  animation: icon-menu-in 0.26s ease both;
+}
+/* The radius itself, not the whole layer's opacity: that would show the sharp
+   picture through the blurred one on the way. */
+@keyframes icon-menu-in {
+  from {
+    background-color: rgba(10, 14, 32, 0);
+    backdrop-filter: blur(0) saturate(1);
+    -webkit-backdrop-filter: blur(0) saturate(1);
+  }
+}
+.icon-menu:has(.menu[data-leaving]) {
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.icon-menu-art {
+  position: absolute;
+  translate: -50% -50%;
+  scale: 1.1;
+  filter: drop-shadow(0 calc(6 * var(--u)) calc(14 * var(--u)) rgba(0, 0, 0, 0.28));
+  animation: icon-menu-lift 0.4s var(--ease-pop);
+}
+@keyframes icon-menu-lift {
+  from {
+    scale: 0.94;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-menu-art {
+    animation: none;
+  }
+}
