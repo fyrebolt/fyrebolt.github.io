@@ -105,7 +105,6 @@ export default function Printer() {
   return (
     <AppShell
       title="Printer"
-      glyph="🖨️"
       maxWidth={720}
       right={
         <a

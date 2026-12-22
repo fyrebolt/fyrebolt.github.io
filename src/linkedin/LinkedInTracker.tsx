@@ -128,7 +128,6 @@ export default function LinkedInTracker() {
   return (
     <AppShell
       title="LinkedIn Tracker"
-      glyph="💼"
       maxWidth={880}
       right={
         data ? (

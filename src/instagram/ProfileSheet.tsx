@@ -196,7 +196,7 @@ interface ScreenBox {
 
 /** The iPad screen's on-screen rectangle, or the whole window as a fallback. */
 function measureScreen(): ScreenBox {
-  const el = document.querySelector('.ipad-screen');
+  const el = document.querySelector('.screen');
   if (!el) {
     return { top: 0, left: 0, width: window.innerWidth, height: window.innerHeight, borderRadius: '0px' };
   }

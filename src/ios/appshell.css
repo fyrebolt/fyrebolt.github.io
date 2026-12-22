@@ -1,95 +1,152 @@
-.app-bar {
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  padding: 10px 20px 0;
-  display: flex;
-  justify-content: center;
+/* ===== An app's page =====
+   See AppShell.tsx. Sizes are for the app's own window, never the browser's. */
+.shell {
+  --nav: 50px;
+  --pad: clamp(16px, 2.6cqw, 30px);
+  position: relative;
+  height: 100%;
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
 }
-.app-bar-inner {
-  width: 100%;
+.shell[data-plain] {
+  background: var(--color-bg-plain);
+}
+
+/* ===== Navigation bar ===== */
+.nav {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 40;
+  height: calc(var(--status) + var(--nav));
+  padding: var(--status) var(--pad) 0;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 12px;
-  padding: 10px 14px;
-  border-radius: 20px;
 }
-.app-bar-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  justify-self: start;
-  color: var(--color-accent);
-  font-size: 15px;
-  font-weight: 500;
-  text-decoration: none;
-  padding: 6px 10px 6px 6px;
-  border-radius: 12px;
-  transition: background-color 0.18s ease, transform 0.3s var(--ease-spring);
+.nav::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-bar);
+  backdrop-filter: saturate(180%) blur(22px);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  border-bottom: 1px solid var(--color-hairline);
+  opacity: 0;
+  transition: opacity 0.2s ease;
 }
-.app-bar-back:hover {
-  background: rgba(0, 122, 255, 0.08);
+.shell[data-plain] .nav::before {
+  background: var(--color-bar-plain);
 }
-.app-bar-back:active {
-  transform: scale(0.94);
+.shell[data-scrolled] .nav::before {
+  opacity: 1;
 }
-.app-bar-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.nav-title {
   font-size: 17px;
   font-weight: 600;
-  color: var(--color-text-primary);
+  letter-spacing: -0.012em;
   white-space: nowrap;
 }
-.app-bar-right {
-  justify-self: end;
-  display: inline-flex;
+.nav-title {
+  opacity: 0;
+  translate: 0 5px;
+  transition: opacity 0.18s ease, translate 0.24s ease;
+}
+.shell[data-titled] .nav-title {
+  opacity: 1;
+  translate: 0;
+}
+.nav-side {
+  min-width: 0;
+  display: flex;
   align-items: center;
   gap: 8px;
 }
-/* Keep action labels (e.g. "Open PDF") on a single line. */
-.app-bar-right > * {
+.nav-right {
+  justify-content: flex-end;
+}
+.nav-side > * {
   white-space: nowrap;
 }
 
-.app-body {
+/* ===== Body ===== */
+.shell-scroll {
+  height: 100%;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.shell-body {
+  position: relative;
   width: 100%;
   margin: 0 auto;
-  padding: 24px 20px 48px;
-  animation: app-body-in 0.5s var(--ease-out-ios) both;
+  padding: calc(var(--status) + var(--nav) + 2px) var(--pad) calc(44px + 20 * var(--u));
+}
+.shell:not([data-large]) .shell-body {
+  padding-top: calc(var(--status) + var(--nav) + 12px);
+}
+.shell-eyebrow {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.shell-title {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  line-height: 1.15;
+  margin-bottom: 18px;
 }
 
-/* ===== Narrow screens: tighten the top bar so the title + action fit ===== */
-@media (max-width: 560px) {
-  .app-bar {
-    padding: 8px 12px 0;
+@container app (max-width: 560px) {
+  .shell {
+    --nav: 46px;
   }
-  .app-bar-inner {
-    gap: 6px;
-    padding: 8px 10px;
-  }
-  .app-bar-back {
-    font-size: 14px;
-    padding: 6px 6px 6px 4px;
-  }
-  .app-bar-title {
-    font-size: 15px;
-    gap: 6px;
-  }
-  .app-body {
-    padding: 18px 16px 44px;
+  .shell-title {
+    font-size: 32px;
+    margin-bottom: 14px;
   }
 }
 
-@keyframes app-body-in {
-  0% {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* The way back from a pushed page, at the left end of the bar. */
+.nav-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  margin-left: -9px;
+  padding: 0 12px 0 5px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--color-accent);
+  font-size: 17px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.nav-back:hover {
+  background: var(--color-fill);
+}
+.nav-back:active {
+  opacity: 0.5;
+}
+/* A round button for one symbol. */
+.nav-icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-accent);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.nav-icon:hover {
+  background: var(--color-fill);
+}
+.nav-icon:active {
+  opacity: 0.5;
 }

@@ -103,7 +103,6 @@ export default function InstagramTracker() {
   return (
     <AppShell
       title="Instagram Tracker"
-      glyph="📸"
       maxWidth={880}
       right={
         data ? (

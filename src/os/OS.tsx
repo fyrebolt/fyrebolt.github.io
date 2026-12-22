@@ -1,0 +1,163 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type CSSProperties,
+} from 'react';
+import Dock from '../home/Dock';
+import { homeGrid } from '../home/layout';
+import Springboard from '../home/Springboard';
+import AppWindow from './AppWindow';
+import { IconDefs } from './AppArt';
+import { appById } from './apps';
+import { isTouchscreen, useDevice } from './device';
+import HomeIndicator from './HomeIndicator';
+import { useOS, useSettings } from './hooks';
+import { followAppLink } from './links';
+import { onNavigate, startRouter } from './router';
+import { setSettings } from './settings';
+import { stage } from './stage';
+import StatusBar from './StatusBar';
+import Switcher from './Switcher';
+import { wallpaperById } from './wallpapers';
+import './os.css';
+
+const HOME_TITLE = 'Hastin Chen';
+
+export default function OS() {
+  const { expanded, wallpaper, brightness } = useSettings();
+  const metrics = useDevice(expanded);
+  const { width, height, u, compact, mode, landscape } = metrics;
+
+  const screen = useRef<HTMLDivElement>(null);
+  const home = useRef<HTMLDivElement>(null);
+  const blur = useRef<HTMLDivElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
+
+  // The visitor's own phone or tablet already has a status bar, right above
+  // this one. Two clocks look like a mistake.
+  const status = mode === 'bleed' && isTouchscreen() ? 0 : Math.max(24, Math.round(32 * u));
+  const grid = useMemo(
+    () => homeGrid({ width, height, u, compact, status }),
+    [width, height, u, compact, status],
+  );
+
+  useLayoutEffect(() => {
+    if (!screen.current || !home.current || !blur.current || !dock.current) return;
+    stage.attachLayers({
+      screen: screen.current,
+      home: home.current,
+      blur: blur.current,
+      dock: dock.current,
+    });
+    return () => stage.attachLayers(null);
+  }, []);
+
+  useLayoutEffect(() => stage.setMetrics(metrics), [metrics]);
+
+  useEffect(() => {
+    startRouter();
+    return onNavigate(stage.followAddress);
+  }, []);
+
+  useTabIdentity(wallpaper);
+
+  const windows = useOS((s) => s.windows);
+  const view = useOS((s) => s.view);
+  const dockUp = useOS((s) => s.dockUp);
+  const paper = wallpaperById(wallpaper);
+
+  const pager = useRef<{ count: number; goTo: (i: number) => void } | null>(null);
+  const onPage = useCallback((_: number, count: number, goTo: (i: number) => void) => {
+    pager.current = { count, goTo };
+  }, []);
+  const openLibrary = useCallback(() => {
+    stage.goHome();
+    pager.current?.goTo(pager.current.count - 1);
+  }, []);
+
+  return (
+    <div
+      className="desk"
+      data-mode={mode}
+      style={
+        {
+          '--sw': `${width}px`,
+          '--sh': `${height}px`,
+          '--u': `${u}px`,
+          '--status': `${status}px`,
+          '--bezel': `${metrics.bezel}px`,
+          '--r-outer': `${metrics.outerRadius}px`,
+          '--r-screen': `${metrics.screenRadius}px`,
+        } as CSSProperties
+      }
+    >
+      <IconDefs />
+      <div className="ipad" data-landscape={landscape || undefined}>
+        <span className="ipad-glass" aria-hidden>
+          <i className="ipad-camera" />
+        </span>
+        <div
+          ref={screen}
+          className="screen"
+          data-view={view}
+          data-compact={compact || undefined}
+          data-status={status > 0 || undefined}
+          onClick={followAppLink}
+          onPointerDownCapture={(e) => {
+            // With the Dock up over an app, touching anything else puts it away.
+            if (dockUp && !dock.current?.contains(e.target as Node)) stage.dismissDock();
+          }}
+        >
+          <div className="wallpaper" style={{ backgroundImage: `url(${paper.blur})` }}>
+            <img key={paper.id} src={paper.src} alt="" draggable={false} decoding="async" />
+          </div>
+          <div
+            ref={blur}
+            className="wallpaper-blur"
+            style={{ backgroundImage: `url(${paper.blur})` }}
+          />
+          <main ref={home} className="home" aria-label="Home Screen" inert={view !== 'home'}>
+            <Springboard grid={grid} compact={compact} onPage={onPage} />
+          </main>
+          <Switcher />
+          {windows.map((id) => (
+            <AppWindow key={id} id={id} />
+          ))}
+          <div ref={dock} className="dock" inert={view === 'app' && !dockUp}>
+            <Dock compact={compact} onLibrary={openLibrary} />
+          </div>
+          <StatusBar />
+          <HomeIndicator />
+          {brightness < 1 && (
+            <div className="dimmer" style={{ opacity: (1 - brightness) * 0.85 }} aria-hidden />
+          )}
+        </div>
+      </div>
+      {mode === 'bleed' && expanded && !isTouchscreen() && (
+        <button className="leave-expanded" onClick={() => setSettings({ expanded: false })}>
+          Exit Full Screen
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Keep the browser tab in step with what is on the screen. */
+function useTabIdentity(wallpaper: string) {
+  const front = useOS((s) => (s.view === 'app' ? s.front : null));
+  useEffect(() => {
+    const app = appById(front);
+    document.title = app?.title ?? HOME_TITLE;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!meta) return;
+    const color = app
+      ? app.background.startsWith('var(')
+        ? getComputedStyle(document.documentElement).getPropertyValue(app.background.slice(4, -1))
+        : app.background
+      : wallpaperById(wallpaper).edge;
+    meta.content = color.trim();
+  }, [front, wallpaper]);
+}
