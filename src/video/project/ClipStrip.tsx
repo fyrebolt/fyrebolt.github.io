@@ -10,6 +10,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { VideoClip } from './clips';
+import Glyph from '../../ios/Glyph';
 import { baseDuration, clipGlyph, clipHold, clipLen, clipSpeed, isFrozen, isStill, MIN_CLIP_LEN } from './clips';
 import { glyphOf, labelOf, maxDurationAt, transitionAt, MIN_TRANSITION_DUR } from './transitions';
 
@@ -219,7 +220,7 @@ export default function ClipStrip({
             }`}
           >
             <span className={`text-[13px] leading-none ${tr.kind === 'cut' ? 'text-[var(--color-text-muted)]' : 'text-[var(--color-primary-green)]'}`}>
-              {glyphOf(tr.kind)}
+              <Glyph name={glyphOf(tr.kind)} />
             </span>
             {tr.kind !== 'cut' && (
               <span className="mt-0.5 text-[8px] leading-none text-[var(--color-text-muted)]">{tr.duration.toFixed(1)}</span>
@@ -251,7 +252,7 @@ export default function ClipStrip({
                 ⠿
               </span>
               <span className="flex-1 truncate text-[11px] font-medium text-[var(--color-text-secondary)]" title={clip.name}>
-                {clipGlyph(clip.kind)} {clip.name}
+                <Glyph name={clipGlyph(clip.kind)} className="inline align-[-0.2em]" /> {clip.name}
               </span>
               <button
                 onClick={(e) => {

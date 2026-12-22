@@ -50,7 +50,7 @@ export default function TransitionPanel({ clips, index, onEdit, onRandomizeAll }
         <ChoiceGrid
           cols={2}
           value={tr.kind}
-          options={TRANSITION_OPTIONS.map((o) => ({ key: o.kind, label: `${o.glyph} ${o.label}`, hint: o.hint }))}
+          options={TRANSITION_OPTIONS.map((o) => ({ key: o.kind, label: o.label }))}
           onChange={setKind}
         />
       </Field>

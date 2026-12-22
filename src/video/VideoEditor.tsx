@@ -96,7 +96,7 @@ import { createMarker, markerAt, stepMarker } from './project/markers';
 import MarkerPanel from './project/panels/MarkerPanel';
 import { compileWarp, bannerBlockedSpans, fitBannerFreeze, fitBannerHold } from './project/timeMap';
 import { Panel, Section, Field, ChoiceGrid, Slider, NumberInput } from './project/ui';
-import { RATIO_LABELS, FILL_MODES, FRAME_SEC } from './project/constants';
+import { RATIO_LABELS, FILL_LABELS, FRAME_SEC } from './project/constants';
 import CaptionPanel from './project/panels/CaptionPanel';
 import BannerPanel from './project/panels/BannerPanel';
 import ZoomPanel from './project/panels/ZoomPanel';
@@ -4230,7 +4230,7 @@ export default function VideoEditor() {
                   <ChoiceGrid cols={2} value={ratio} options={RATIO_LABELS} onChange={(v) => { sealDiscrete(); setRatio(v); }} />
                 </Field>
                 <Field label="Fill mode (when input ratio ≠ output)">
-                  <ChoiceGrid cols={3} value={fillMode} options={FILL_MODES.map((m) => ({ key: m, label: m === 'crop' ? 'Crop' : m === 'fit' ? 'Fit' : 'Blur' }))} onChange={(v) => { sealDiscrete(); setFillMode(v); }} />
+                  <ChoiceGrid cols={3} value={fillMode} options={FILL_LABELS} onChange={(v) => { sealDiscrete(); setFillMode(v); }} />
                 </Field>
                 {mediaKind && (
                   <Section title="Colour grade (global)">

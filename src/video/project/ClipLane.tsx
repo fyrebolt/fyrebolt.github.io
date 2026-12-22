@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { ClipKind } from './clips';
+import Glyph from '../../ios/Glyph';
 import { clipGlyph } from './clips';
 import type { Waveform } from './waveform';
 import { getWaveform, waveformPolygon } from './waveform';
@@ -195,11 +196,11 @@ export default function ClipLane({
               <ClipWave clip={c} getClipBlob={getClipBlob} />
             ) : (
               <div className="absolute inset-0 flex items-center justify-center text-[9px] text-[var(--color-text-muted)]">
-                {clipGlyph(c.kind)}
+                <Glyph name={clipGlyph(c.kind)} />
               </div>
             )}
             <span className="absolute left-1 top-0.5 text-[9px] font-medium text-[var(--color-text-secondary)] truncate max-w-[92%] pointer-events-none">
-              {clipGlyph(c.kind)} {c.name}
+              {c.name}
             </span>
           </div>
         );
