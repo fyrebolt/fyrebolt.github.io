@@ -5,7 +5,7 @@
      - 1.62 turns a sheet width into total scene height (--paper-ratio + 0.32) */
 .printer-stage {
   --paper-ratio: 1.294; /* h / w; replaced with the PDF's own ratio once loaded */
-  --chrome: calc(var(--status) + var(--nav) + 188px);
+  --chrome: calc(var(--status) + var(--nav) + 188px + var(--safe-b));
   --paper-w: clamp(130px, min(calc((100cqh - var(--chrome)) / 1.62), 70cqw), 380px);
   --paper-h: calc(var(--paper-w) * var(--paper-ratio));
   --printer-h: clamp(52px, calc(var(--paper-w) * 0.3), 112px);
@@ -110,6 +110,29 @@
   text-align: center;
 }
 
+/* A phone on its side: what goes under the printer goes beside it. */
+@container app (max-height: 500px) and (min-width: 560px) {
+  .printer-stage {
+    --chrome: calc(var(--status) + var(--nav) + 78px + var(--safe-b));
+    display: grid;
+    grid-template: 1fr auto auto 1fr / auto auto;
+    column-gap: 52px;
+    justify-content: center;
+    justify-items: start;
+  }
+  .printer-scene {
+    grid-row: 1 / -1;
+    width: calc(var(--paper-w) * 1.45);
+  }
+  .printer-caption {
+    grid-area: 2 / 2;
+    margin: 0 0 12px;
+  }
+  .printer-stage > .ios-btn {
+    grid-area: 3 / 2;
+  }
+}
+
 /* ===== The page, held up to read ===== */
 .reader {
   position: absolute;
@@ -135,7 +158,7 @@
 }
 .reader-scroll {
   position: relative;
-  padding: calc(var(--status) + var(--nav) + 18px) var(--pad) 48px;
+  padding: calc(var(--status) + var(--nav) + 18px) var(--pad) calc(48px + var(--safe-b));
   cursor: zoom-out;
 }
 .reader-page {

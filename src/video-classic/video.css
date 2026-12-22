@@ -27,7 +27,7 @@
 
 /* ===== The list ===== */
 .classic-side {
-  margin: calc(var(--status) + 4px) 0 21px var(--edge);
+  margin: calc(var(--status) + 4px) 0 calc(21px + var(--safe-b)) var(--edge);
   padding: 12px 10px 14px;
   display: flex;
   flex-direction: column;
@@ -99,7 +99,7 @@
 .classic-page {
   min-width: 0;
   margin-top: var(--status);
-  padding: 18px 16px 40px 20px;
+  padding: 18px 16px calc(40px + var(--safe-b)) 20px;
   overflow: hidden auto;
   overscroll-behavior: contain;
 }
@@ -444,7 +444,7 @@
   }
   .classic-page {
     margin-top: 0;
-    padding: 12px 16px 40px;
+    padding: 12px 16px calc(40px + var(--safe-b));
   }
 }
 @container app (max-width: 720px) {
@@ -453,5 +453,12 @@
   }
   .classic-tool > .grid > section {
     position: static;
+  }
+}
+
+/* An iPhone zooms the whole page in on a field set any smaller than this. */
+@media (pointer: coarse) {
+  .classic-tool :is(.input, select, textarea) {
+    font-size: 16px;
   }
 }

@@ -36,9 +36,10 @@
 .cam {
   --side: 322px;
   --edge: 10px;
+  --foot: calc(21px + var(--safe-b));
   position: relative;
   height: 100%;
-  padding: 0 var(--edge) 21px;
+  padding: 0 var(--edge) var(--foot);
   display: grid;
   grid-template: auto minmax(0, 1fr) var(--deck) / minmax(0, 1fr) 0;
   overflow: clip;
@@ -1784,7 +1785,7 @@
 /* ===== Before there is anything ===== */
 .cam-start {
   position: absolute;
-  inset: calc(var(--status) + 50px) 0 26px;
+  inset: calc(var(--status) + 50px) 0 calc(var(--foot) + 5px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2045,7 +2046,7 @@
 .cam:not([data-roomy]) .cam-side {
   grid-area: auto;
   position: absolute;
-  inset: auto var(--edge) 21px;
+  inset: auto var(--edge) var(--foot);
   z-index: 28;
   width: auto;
   height: min(64%, 460px);
@@ -2082,5 +2083,12 @@
   .cam-nav .ios-btn {
     margin-left: 4px;
     padding: 0 13px;
+  }
+}
+
+/* An iPhone zooms the whole page in on a field set any smaller than this. */
+@media (pointer: coarse) {
+  .cam :is(textarea, select, input:not([type='range'])) {
+    font-size: 16px;
   }
 }

@@ -31,7 +31,7 @@
   --past: 60px;
   content: '';
   position: absolute;
-  inset: 0 0 calc(-1 * var(--past));
+  inset: 0 calc(-1 * var(--safe-r)) calc(-1 * var(--past)) calc(-1 * var(--safe-l));
   clip-path: inset(0 0 var(--past));
   z-index: -1;
   background:
@@ -81,12 +81,14 @@
   height: 100%;
   overflow: hidden auto;
   overscroll-behavior: contain;
+  outline: none;
 }
 .shell-body {
   position: relative;
   width: 100%;
   margin: 0 auto;
-  padding: calc(var(--status) + var(--nav) + 2px) var(--pad) calc(44px + 20 * var(--u));
+  padding: calc(var(--status) + var(--nav) + 2px) var(--pad)
+    calc(44px + 20 * var(--u) + var(--safe-b));
 }
 .shell:not([data-large]) .shell-body {
   padding-top: calc(var(--status) + var(--nav) + 12px);

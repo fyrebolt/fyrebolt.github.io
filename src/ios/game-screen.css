@@ -2,7 +2,7 @@
    A black room to play in, the strip along the top, and how its buttons look.
    See GameScreen.tsx. Sizes are for the app's own window (container `app`). */
 .gs {
-  --edge: max(24px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  --edge: max(24px, 10px + max(var(--safe-l), var(--safe-r)));
   --top: calc(var(--status) + 8px);
   position: absolute;
   inset: 0;
@@ -126,7 +126,7 @@
   z-index: 4;
   display: grid;
   place-items: center;
-  padding: calc(var(--top) + 52px) var(--edge) 48px;
+  padding: calc(var(--top) + 52px) var(--edge) calc(48px + var(--safe-b));
   background: rgba(5, 7, 14, 0.56);
   cursor: pointer;
   animation: gs-fade 0.25s ease both;
@@ -203,6 +203,7 @@
   color: rgba(235, 240, 255, 0.66);
   font-size: 14px;
   line-height: 1.4;
+  text-wrap: balance;
 }
 .gs-rules svg {
   display: block;
@@ -237,7 +238,7 @@
 .gs-chips {
   position: absolute;
   z-index: 2;
-  inset: auto var(--edge) 30px;
+  inset: auto var(--edge) calc(30px + var(--safe-b));
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -348,6 +349,7 @@
     column-gap: 14px;
     align-content: center;
     text-align: left;
+    text-wrap: pretty;
   }
   .gs-rules svg {
     grid-row: span 2;
@@ -363,7 +365,7 @@
 /* A phone on its side: there is no height to give away. */
 @container app (max-height: 460px) {
   .gs-scrim {
-    padding-block: 14px 24px;
+    padding-block: 14px calc(24px + var(--safe-b));
   }
   .gs-rules {
     margin: 14px 0;

@@ -34,7 +34,7 @@ const HOME_TITLE = 'Hastin Chen';
 export default function OS() {
   const { expanded, wallpaper, brightness } = useSettings();
   const metrics = useDevice(expanded);
-  const { width, height, u, compact, mode, landscape } = metrics;
+  const { width, height, u, compact, mode, landscape, safe } = metrics;
 
   const screen = useRef<HTMLDivElement>(null);
   const home = useRef<HTMLDivElement>(null);
@@ -43,10 +43,11 @@ export default function OS() {
 
   // The visitor's own phone or tablet already has a status bar, right above
   // this one. Two clocks look like a mistake.
-  const status = mode === 'bleed' && isTouchscreen() ? 0 : Math.max(24, Math.round(32 * u));
+  const clock = !(mode === 'bleed' && isTouchscreen());
+  const status = clock ? Math.max(24, Math.round(32 * u)) : safe.top;
   const grid = useMemo(
-    () => homeGrid({ width, height, u, compact, status }),
-    [width, height, u, compact, status],
+    () => homeGrid({ width, height, u, compact, status, safe }),
+    [width, height, u, compact, status, safe],
   );
 
   useLayoutEffect(() => {
@@ -98,6 +99,9 @@ export default function OS() {
           '--sh': `${height}px`,
           '--u': `${u}px`,
           '--status': `${status}px`,
+          '--safe-r': `${safe.right}px`,
+          '--safe-b': `${safe.bottom}px`,
+          '--safe-l': `${safe.left}px`,
           '--bezel': `${metrics.bezel}px`,
           '--r-outer': `${metrics.outerRadius}px`,
           '--r-screen': `${metrics.screenRadius}px`,
@@ -114,7 +118,7 @@ export default function OS() {
           className="screen"
           data-view={view}
           data-compact={compact || undefined}
-          data-status={status > 0 || undefined}
+          data-status={clock || undefined}
           data-library={(library && view === 'home') || undefined}
           data-panel={panel ?? undefined}
           onClick={followAppLink}
@@ -149,7 +153,7 @@ export default function OS() {
           <Search compact={compact} />
           <ControlCenter />
           <StatusBar />
-          {status === 0 && <button className="corner" aria-label="Control Center" {...corner} />}
+          {!clock && <button className="corner" aria-label="Control Center" {...corner} />}
           <HomeIndicator />
           <HomeHint />
           {brightness < 1 && (

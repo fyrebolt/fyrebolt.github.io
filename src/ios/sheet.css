@@ -3,7 +3,7 @@
 .sheet-veil {
   position: absolute;
   inset: 0;
-  padding: calc(var(--status) + 14px) 20px 34px;
+  padding: calc(var(--status) + 14px) 20px calc(34px + var(--safe-b));
   display: grid;
   place-items: center;
   background: rgba(0, 0, 0, 0.26);
@@ -102,7 +102,7 @@
     opacity: 0.6;
   }
   .sheet-body {
-    padding-bottom: 40px;
+    padding-bottom: calc(40px + var(--safe-b));
   }
 }
 

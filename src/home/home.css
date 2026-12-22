@@ -49,7 +49,7 @@
 .dots {
   position: absolute;
   left: 50%;
-  bottom: calc(128 * var(--u));
+  bottom: calc(119 * var(--u) + var(--under-dock));
   z-index: 1;
   display: flex;
   transform: translateX(-50%);
@@ -204,7 +204,7 @@
   border-radius: calc(34 * var(--u));
 }
 .screen[data-compact] .dots {
-  bottom: calc(108 * var(--u));
+  bottom: calc(99 * var(--u) + var(--under-dock));
   align-items: center;
   min-width: 84px;
   height: 30px;
@@ -256,7 +256,8 @@
 .library {
   position: absolute;
   inset: 0;
-  padding: calc(var(--status) + 22 * var(--u)) calc(40 * var(--u)) calc(150 * var(--u));
+  padding: calc(var(--status) + 22 * var(--u)) calc(40 * var(--u))
+    calc(141 * var(--u) + var(--under-dock));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -380,7 +381,8 @@
   gap: 13%;
 }
 .screen[data-compact] .library {
-  padding: calc(var(--status) + 24px) 20px 64px;
+  padding: calc(var(--status) + 24px) max(20px, var(--safe-l), var(--safe-r))
+    calc(64px + var(--safe-b));
 }
 .screen[data-compact] .library-grid {
   width: 100%;
