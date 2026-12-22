@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import AppShell from '../ios/AppShell';
 import { Button } from '../ios';
+import GameScreen from '../ios/GameScreen';
+import { useMuted } from '../ios/useMuted';
+import { isTouchscreen } from '../os/device';
+import { useAppActive } from '../os/hooks';
 import { createFeed, type FeedEvent, type FeedHandle } from './engine';
 import { sfx } from './sfx';
 import { QUIRK_BY_ID } from './quirks';
@@ -34,22 +37,8 @@ export default function FeedApp() {
 
   const [hud, setHud] = useState<HudSnapshot>(EMPTY_HUD);
   const [banner, setBanner] = useState<Banner | null>(null);
-  const [muted, setMuted] = useState(() => {
-    try {
-      return localStorage.getItem(MUTE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-
-  useEffect(() => {
-    sfx.setMuted(muted);
-    try {
-      localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
-    } catch {
-      /* private mode — the preference just won't stick */
-    }
-  }, [muted]);
+  const [muted, toggleMute] = useMuted(MUTE_KEY, sfx);
+  const active = useAppActive();
 
   // --- Engine ---------------------------------------------------------------
 
@@ -85,6 +74,10 @@ export default function FeedApp() {
     };
   }, []);
 
+  // Asleep whenever something else is in front: apps are never unmounted for
+  // being in the background, so nothing else would stop it.
+  useEffect(() => feedRef.current?.setActive(active), [active]);
+
   const startRun = useCallback(() => feedRef.current?.start(), []);
   const resumeRun = useCallback(() => feedRef.current?.resume(), []);
   const pauseRun = useCallback(() => feedRef.current?.pause(), []);
@@ -93,6 +86,7 @@ export default function FeedApp() {
   // There is no pointer lock to lose here, so Esc is a plain toggle: it is the
   // one gesture that has to work whether or not the mouse is over the feed.
   useEffect(() => {
+    if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (!feedRef.current) return;
       if (e.key === 'Escape') {
@@ -109,105 +103,100 @@ export default function FeedApp() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hud.phase, pauseRun, resumeRun, startRun]);
+  }, [active, hud.phase, pauseRun, resumeRun, startRun]);
 
   const overlayClick = hud.phase === 'paused' ? resumeRun : startRun;
 
+  const playing = hud.phase === 'playing';
   return (
-    <AppShell
-      title="Doomscroll"
-      maxWidth={1040}
-      right={
-        <button
-          className="feed-mute"
-          onClick={() => setMuted((m) => !m)}
-          aria-pressed={muted}
-          aria-label={muted ? 'Unmute' : 'Mute'}
-        >
-          {muted ? '🔇' : '🔊'}
-        </button>
-      }
-    >
-      <div className="feed-stage">
-        <canvas ref={canvasRef} className="feed-canvas" aria-label="Doomscroll feed" />
-
-        <div className="feed-timebar" aria-hidden>
-          <div ref={barRef} className="feed-timebar-fill" />
-        </div>
-
-        <div className="feed-hud" aria-hidden={hud.phase !== 'playing'}>
-          <div className="feed-hud-left">
-            <span className="feed-score">{hud.score.toLocaleString()}</span>
-            <span className="feed-sub">
-              WAVE {hud.wave} · BEST {hud.best.toLocaleString()}
+    <GameScreen
+      muted={muted}
+      onMute={toggleMute}
+      onPause={playing ? pauseRun : undefined}
+      left={
+        hud.phase !== 'menu' && (
+          <>
+            <span className="gs-score">{hud.score.toLocaleString()}</span>
+            <span className="gs-sub">
+              Wave {hud.wave} · Best {hud.best.toLocaleString()}
             </span>
+          </>
+        )
+      }
+      middle={
+        hud.phase !== 'menu' && (
+          <div className="gs-meter" aria-hidden>
+            <div ref={barRef} />
           </div>
-          <div className="feed-hud-right">
-            {hud.combo > 1 && <span className="feed-combo">×{hud.combo}</span>}
-            <span className="feed-shields" aria-label={`${hud.shields} hooks left`}>
+        )
+      }
+      right={
+        hud.phase !== 'menu' && (
+          <>
+            {hud.combo > 1 && (
+              <span key={hud.combo} className="feed-combo">
+                ×{hud.combo}
+              </span>
+            )}
+            <span className="feed-shields" role="img" aria-label={`${hud.shields} hooks left`}>
               {[0, 1, 2].map((i) => (
-                <i key={i} className={i < hud.shields ? 'on' : ''} />
+                <i key={i} data-on={i < hud.shields || undefined} />
               ))}
             </span>
-          </div>
-        </div>
+          </>
+        )
+      }
+    >
+      <canvas ref={canvasRef} className="feed-canvas" aria-label="Doomscroll feed" />
+      {hud.phase !== 'menu' && <div className="feed-fade" />}
 
-        <div className="feed-quirks" aria-live="polite">
-          {hud.quirks.map((q) => {
-            const def = QUIRK_BY_ID[q.id];
-            return (
-              <span
-                key={q.id}
-                className="feed-chip"
-                style={{ '--chip': def.color } as CSSProperties}
-                title={def.hint}
-              >
-                <b
-                  className="feed-chip-fill"
-                  style={{ transform: `scaleX(${q.remaining / q.total})` }}
-                />
-                <span>{def.name}</span>
-              </span>
-            );
-          })}
-        </div>
-
-        {banner && (
-          <div
-            key={banner.key}
-            className="feed-banner"
-            style={{ color: banner.color }}
-            role="status"
-          >
-            <strong>{banner.name}</strong>
-            <span>{banner.hint}</span>
-          </div>
-        )}
-
-        {hud.phase !== 'playing' && (
-          <div
-            className="feed-overlay"
-            // Only the backdrop restarts; clicks inside the card belong to the
-            // card's own button.
-            onClick={(e) => {
-              if (e.target === e.currentTarget) overlayClick();
-            }}
-          >
-            {hud.phase === 'menu' && <Menu onStart={startRun} best={hud.best} />}
-            {hud.phase === 'paused' && (
-              <Paused onResume={resumeRun} onRestart={startRun} onMenu={toMenu} />
-            )}
-            {hud.phase === 'over' && <Over hud={hud} onAgain={startRun} onMenu={toMenu} />}
-          </div>
-        )}
+      <div className="gs-chips" aria-live="polite">
+        {hud.quirks.map((q) => {
+          const def = QUIRK_BY_ID[q.id];
+          return (
+            <span
+              key={q.id}
+              className="gs-chip"
+              style={{ '--chip': def.color } as CSSProperties}
+              title={def.hint}
+            >
+              <b style={{ transform: `scaleX(${q.remaining / q.total})` }} />
+              <span>{def.name}</span>
+            </span>
+          );
+        })}
       </div>
 
-      <p className="feed-footnote">
-        Doomscroll takes the wheel. Everything the feed does to you is scaled by how fast you are
-        moving, so the only defence is speed — and the only way to score is to stop. Scroll with the
-        wheel, a drag, or <kbd>↑</kbd> <kbd>↓</kbd>; <kbd>Esc</kbd> pauses.
-      </p>
-    </AppShell>
+      {banner && (
+        <div
+          key={banner.key}
+          className="gs-banner"
+          style={{ '--chip': banner.color } as CSSProperties}
+          role="status"
+        >
+          <strong>{banner.name}</strong>
+          <span>{banner.hint}</span>
+        </div>
+      )}
+
+      {!playing && (
+        <div
+          className="gs-scrim"
+          data-menu={hud.phase === 'menu' || undefined}
+          // Only the backdrop restarts; clicks inside the card belong to the
+          // card's own button.
+          onClick={(e) => {
+            if (e.target === e.currentTarget) overlayClick();
+          }}
+        >
+          {hud.phase === 'menu' && <Menu onStart={startRun} best={hud.best} />}
+          {hud.phase === 'paused' && (
+            <Paused onResume={resumeRun} onRestart={startRun} onMenu={toMenu} />
+          )}
+          {hud.phase === 'over' && <Over hud={hud} onAgain={startRun} onMenu={toMenu} />}
+        </div>
+      )}
+    </GameScreen>
   );
 }
 
@@ -215,33 +204,78 @@ export default function FeedApp() {
 
 function Menu({ onStart, best }: { onStart: () => void; best: number }) {
   return (
-    <div className="feed-card">
-      <h1 className="feed-title">DOOMSCROLL</h1>
-      <p className="feed-tag">The feed reads you back.</p>
-      <ul className="feed-rules">
+    <div className="gs-title feed-title">
+      <h1>Doomscroll</h1>
+      <p>The feed reads you back.</p>
+      <ul className="gs-rules">
         <li>
-          <b>Stop</b> on a post to read it. Reading banks points and buys back attention — but only
-          while you are slow enough to actually be reading.
+          <CardArt color="#7ff0ff" read={0.7} />
+          <b>Stop</b>
+          Slow down to read a post. Reading scores, and buys back attention.
         </li>
         <li>
-          <b>Fly past</b> the red bait. It drains you while you look at it, and if you linger it
-          hooks you. Three hooks ends the run.
+          <CardArt color="#ff453a" read={0} />
+          <b>Fly Past</b>
+          Bait drains you while you look. Linger and it hooks you; three hooks ends the run.
         </li>
         <li>
-          <b>Ads</b> take the feed for a second unless you were already moving.
+          <CardArt color="#bf5af2" read={1} />
+          <b>Outrun</b>
+          Ads take the feed for a second, unless you were already moving.
         </li>
         <li>
-          <b>Adapt.</b> Every few seconds the algorithm rewrites what your scroll does. The rail on
-          the right always shows you the lie.
+          <RailArt />
+          <b>Adapt</b>
+          The algorithm keeps rewriting your scroll. The rail on the right shows how.
         </li>
       </ul>
-      <div className="feed-actions">
+      <div className="gs-actions">
         <Button variant="primary" onClick={onStart}>
-          Start scrolling
+          Start Scrolling
         </Button>
       </div>
-      {best > 0 && <p className="feed-best">Best {best.toLocaleString()}</p>}
+      <p className="gs-hint">
+        {best > 0 && <>Best {best.toLocaleString()} · </>}
+        {isTouchscreen() ? (
+          'Drag to scroll'
+        ) : (
+          <>
+            Wheel, drag, or <kbd>↑</kbd> <kbd>↓</kbd>
+          </>
+        )}
+      </p>
     </div>
+  );
+}
+
+/** A post in the feed, a fraction of the way read. */
+function CardArt({ color, read }: { color: string; read: number }) {
+  return (
+    <svg viewBox="-30 -30 60 60" fill="none" aria-hidden>
+      <rect x="-21" y="-23" width="42" height="46" rx="9" fill={color} fillOpacity="0.13" />
+      <rect x="-21" y="-23" width="42" height="46" rx="9" stroke={color} strokeWidth="1.8" />
+      <circle cx="-12" cy="-13" r="4" fill={color} />
+      <path d="M-4 -13H12" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity="0.85" />
+      <path
+        d="M-14 -1H14M-14 6H7"
+        stroke="#fff"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        opacity="0.34"
+      />
+      <path d="M-14 15H14" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" opacity="0.16" />
+      {read > 0 && (
+        <path d={`M-14 15h${28 * read}`} stroke={color} strokeWidth="2.6" strokeLinecap="round" />
+      )}
+    </svg>
+  );
+}
+function RailArt() {
+  return (
+    <svg viewBox="-30 -30 60 60" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M0 -22V22" stroke="#ffd60a" strokeWidth="2" opacity="0.35" />
+      <path d="M-9 -3L0 -13L9 -3M-9 14L0 4L9 14" stroke="#ffd60a" strokeWidth="3" />
+    </svg>
   );
 }
 
@@ -255,19 +289,16 @@ function Paused({
   onMenu: () => void;
 }) {
   return (
-    <div className="feed-card">
-      <h2 className="feed-heading">Paused</h2>
-      <p className="feed-tag">The feed will wait. It always waits.</p>
-      <div className="feed-actions">
+    <div className="gs-panel">
+      <h2>Paused</h2>
+      <p>The feed will wait. It always waits.</p>
+      <div className="gs-actions">
         <Button variant="primary" onClick={onResume}>
           Resume
         </Button>
         <Button onClick={onRestart}>Restart</Button>
-        <Button variant="ghost" onClick={onMenu}>
-          Menu
-        </Button>
+        <Button onClick={onMenu}>Quit to Menu</Button>
       </div>
-      <p className="feed-best">Space to resume</p>
     </div>
   );
 }
@@ -283,19 +314,17 @@ function Over({
 }) {
   const record = hud.score > 0 && hud.score >= hud.best;
   return (
-    <div className="feed-card">
-      <h2 className="feed-heading">{record ? 'New best' : hud.shields > 0 ? 'Out of attention' : 'Hooked'}</h2>
-      <p className="feed-final">{hud.score.toLocaleString()}</p>
-      <p className="feed-tag">
+    <div className="gs-panel">
+      <h2>{record ? 'New Best' : hud.shields > 0 ? 'Out of Attention' : 'Hooked'}</h2>
+      <p className="gs-big">{hud.score.toLocaleString()}</p>
+      <p>
         Wave {hud.wave} · Best {hud.best.toLocaleString()}
       </p>
-      <div className="feed-actions">
+      <div className="gs-actions">
         <Button variant="primary" onClick={onAgain}>
-          Again
+          Scroll Again
         </Button>
-        <Button variant="ghost" onClick={onMenu}>
-          Menu
-        </Button>
+        <Button onClick={onMenu}>Menu</Button>
       </div>
     </div>
   );
