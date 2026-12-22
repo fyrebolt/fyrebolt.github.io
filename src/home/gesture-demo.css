@@ -41,8 +41,8 @@
   position: absolute;
   left: 50%;
   bottom: calc(-5 * var(--u));
-  width: calc(19 * var(--u));
-  height: calc(19 * var(--u));
+  width: round(19 * var(--u), var(--px));
+  height: round(19 * var(--u), var(--px));
   margin-left: calc(-9.5 * var(--u));
   border-radius: 50%;
   background: rgba(60, 64, 78, 0.42);

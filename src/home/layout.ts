@@ -37,6 +37,8 @@ export interface GridInput {
   status: number;
   /** What the visitor's own device keeps for itself along the other edges. */
   safe?: Insets;
+  /** One pixel of the display, in CSS px. */
+  px?: number;
 }
 
 /** Room the Dock and the page dots need along the bottom, in points. */
@@ -48,6 +50,10 @@ const UNDER_DOCK = 9;
  * The grid for a display. On an iPad it is 24 cells — six across in landscape,
  * four in portrait — at the spacing measured off Apple's own screenshots. A
  * phone gets four across and as many rows as comfortably fit.
+ *
+ * All of it is in whole pixels, and what goes in the middle of a cell leaves an even
+ * number around it, so that everything lands on one. The browser would otherwise move
+ * each thing in a widget to the nearest by itself, and not all the same way.
  */
 export function homeGrid({
   width,
@@ -56,49 +62,55 @@ export function homeGrid({
   compact,
   status,
   safe = NO_INSETS,
+  px = 1,
 }: GridInput): HomeGrid {
   const landscape = width > height;
   const under = Math.max(UNDER_DOCK * u, safe.bottom);
+  const whole = (n: number) => Math.round(n / px) * px;
+  const icon = whole((compact ? 60 : 68) * u);
+  /** As near as a size gets to `n` from below, for an icon to be in the middle of it. */
+  const around = (n: number) => icon + 2 * px * Math.floor((n - icon) / (2 * px));
+
   if (!compact) {
     const cols = landscape ? 6 : 4;
     const rows = landscape ? 4 : 6;
-    const top = Math.max(status, 34.5 * u);
-    const pitchX = landscape ? width * 0.13554 : width * 0.225;
-    const pitchY = (height - top - FOOT.ipad * u - under) / rows;
-    const small = Math.min(135 * u, pitchY * 0.84);
+    const top = whole(Math.max(status, 34.5 * u));
+    const pitchX = around(landscape ? width * 0.13554 : width * 0.225);
+    const pitchY = around((height - top - FOOT.ipad * u - under) / rows);
+    const small = around(Math.min(135 * u, pitchY * 0.84));
     return {
       cols,
       rows,
       pitchX,
       pitchY,
-      left: (width - cols * pitchX) / 2,
+      left: whole((width - cols * pitchX) / 2),
       top,
-      icon: 68 * u,
+      icon,
       insetX: pitchX - small,
       insetY: pitchY - small,
     };
   }
 
-  const top = status + 14 * u;
+  const top = whole(status + 14 * u);
   const room = height - top - FOOT.phone * u - under;
   const rows = Math.max(1, Math.min(6, Math.floor(room / (91 * u))));
   // The same on both sides, whichever of them the camera is on.
   const side = Math.max(14 * u, safe.left, safe.right);
   const cols = landscape ? Math.max(4, Math.floor((width - 2 * side) / (112 * u))) : 4;
-  const pitchX = (width - 2 * side) / cols;
+  const pitchX = around((width - 2 * side) / cols);
   // Extra height is shared out, but only so far: past this the rows drift apart
   // and stop reading as a grid.
-  const pitchY = Math.min(118 * u, room / rows);
+  const pitchY = around(Math.min(118 * u, room / rows));
   return {
     cols,
     rows,
     pitchX,
     pitchY,
-    left: side,
+    left: whole((width - cols * pitchX) / 2),
     top,
-    icon: 60 * u,
-    insetX: pitchX - 60 * u,
-    insetY: 38 * u,
+    icon,
+    insetX: pitchX - icon,
+    insetY: 2 * whole(19 * u),
   };
 }
 

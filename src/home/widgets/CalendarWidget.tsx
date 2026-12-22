@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { useNow } from '../../os/hooks';
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -10,11 +11,12 @@ export default function CalendarWidget() {
   const today = now.getDate();
   const offset = new Date(year, month, 1).getDay();
   const days = new Date(year, month + 1, 0).getDate();
+  const rows = 1 + Math.ceil((offset + days) / 7);
 
   return (
     <div className="w-calendar" aria-label={now.toLocaleDateString([], { dateStyle: 'full' })}>
       <h2>{now.toLocaleDateString([], { month: 'long' })}</h2>
-      <div className="w-calendar-grid" aria-hidden>
+      <div className="w-calendar-grid" style={{ '--rows': rows } as CSSProperties} aria-hidden>
         {WEEKDAYS.map((d, i) => (
           <span key={i} className="head" data-weekend={i % 6 === 0 || undefined}>
             {d}

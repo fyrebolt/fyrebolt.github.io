@@ -49,6 +49,7 @@ export function measureDevice(expanded: boolean): DeviceMetrics {
   return deviceMetrics(window.innerWidth, window.innerHeight, {
     bleed: expanded || isTouchscreen(),
     safe: safeArea(),
+    px: 1 / (window.devicePixelRatio || 1),
   });
 }
 
