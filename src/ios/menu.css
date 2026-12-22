@@ -13,7 +13,6 @@
   overscroll-behavior: contain;
   border-radius: 22px;
   background: color-mix(in srgb, var(--color-bg-elevated) 80%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(34px);
   backdrop-filter: saturate(180%) blur(34px);
   box-shadow: var(--shadow-3);
   color: var(--color-text-primary);
@@ -121,7 +120,6 @@
   padding: 22px 16px 16px;
   border-radius: 34px;
   background: color-mix(in srgb, var(--color-bg-elevated) 84%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(34px);
   backdrop-filter: saturate(180%) blur(34px);
   box-shadow: var(--shadow-3);
   color: var(--color-text-primary);

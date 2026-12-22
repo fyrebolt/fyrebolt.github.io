@@ -279,7 +279,6 @@ body {
   border-radius: 99px;
   background: rgba(28, 30, 38, 0.72);
   backdrop-filter: blur(20px) saturate(1.6);
-  -webkit-backdrop-filter: blur(20px) saturate(1.6);
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
   color: #fff;
   font-size: max(13px, calc(14 * var(--u)));

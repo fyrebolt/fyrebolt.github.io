@@ -438,7 +438,6 @@
   padding: 5px 5px 5px 17px;
   border-radius: 99px;
   background: rgba(44, 44, 46, 0.82);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
   box-shadow: var(--shadow-2);
   font-size: 14px;
@@ -460,7 +459,6 @@
   padding: 9px 17px;
   border-radius: 99px;
   background: rgba(44, 44, 46, 0.86);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
   box-shadow: var(--shadow-2);
   font-size: 14px;
@@ -1125,7 +1123,6 @@
   justify-content: center;
   gap: 12px;
   background: color-mix(in srgb, var(--panel) 90%, transparent);
-  -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   text-align: center;
   animation: fade-in 0.25s ease both;
@@ -2000,7 +1997,6 @@
   padding: 11px;
   border-radius: 28px;
   background: rgba(38, 38, 40, 0.86);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
   backdrop-filter: saturate(180%) blur(24px);
   box-shadow: var(--shadow-3);
   animation: fade-in 0.2s ease both;

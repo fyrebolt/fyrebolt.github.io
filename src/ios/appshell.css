@@ -38,7 +38,6 @@
     linear-gradient(var(--color-hairline) 0 0) 0 calc(100% - var(--past)) / 100% 1px no-repeat,
     var(--bar, var(--color-bar));
   backdrop-filter: saturate(180%) blur(22px);
-  -webkit-backdrop-filter: saturate(180%) blur(22px);
   opacity: 0;
   transition: opacity 0.2s ease;
 }
