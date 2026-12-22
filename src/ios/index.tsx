@@ -72,9 +72,9 @@ export function Group({
 /** The way back from a pushed page, named after where it goes. */
 export function Back({ to, onClick }: { to: string; onClick: () => void }) {
   return (
-    <button className="nav-back" onClick={onClick}>
+    <button className="nav-back" onClick={onClick} aria-label={`Back to ${to}`}>
       <Glyph name="chevron-left" size={25} weight={2.2} />
-      {to}
+      <span>{to}</span>
     </button>
   );
 }

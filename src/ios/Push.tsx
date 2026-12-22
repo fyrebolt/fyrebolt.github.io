@@ -23,6 +23,8 @@ export default function Push({
   children: ReactNode;
 }) {
   const open = page !== null;
+  // Someone who came by a link straight to the page finds it already there.
+  const [arriving, setArriving] = useState(open);
   // The page on its way out has to be drawn until it is gone.
   const [last, setLast] = useState<ReactNode>(page);
   const [leaving, setLeaving] = useState(false);
@@ -31,6 +33,7 @@ export default function Push({
   if (open !== wasOpen) {
     setWasOpen(open);
     setLeaving(!open);
+    setArriving(false);
   }
 
   const root = useRef<HTMLDivElement>(null);
@@ -103,6 +106,7 @@ export default function Push({
           tabIndex={-1}
           className="push-over"
           data-leaving={leaving || undefined}
+          data-arriving={arriving || undefined}
           inert={!open}
           onAnimationEnd={(e) => {
             if (e.target === e.currentTarget && leaving) setLeaving(false);

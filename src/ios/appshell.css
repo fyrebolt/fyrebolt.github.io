@@ -24,20 +24,26 @@
   align-items: center;
   gap: 12px;
 }
+/* On a dense screen Chrome lets a blur fade out toward the edges of the thing it
+   is on, and sharp text through with it. So this one goes on well past the bar,
+   and is cut off where the bar ends. */
 .nav::before {
+  --past: 60px;
   content: '';
   position: absolute;
-  inset: 0;
+  inset: 0 0 calc(-1 * var(--past));
+  clip-path: inset(0 0 var(--past));
   z-index: -1;
-  background: var(--color-bar);
+  background:
+    linear-gradient(var(--color-hairline) 0 0) 0 calc(100% - var(--past)) / 100% 1px no-repeat,
+    var(--bar, var(--color-bar));
   backdrop-filter: saturate(180%) blur(22px);
   -webkit-backdrop-filter: saturate(180%) blur(22px);
-  border-bottom: 1px solid var(--color-hairline);
   opacity: 0;
   transition: opacity 0.2s ease;
 }
-.shell[data-plain] .nav::before {
-  background: var(--color-bar-plain);
+.shell[data-plain] {
+  --bar: var(--color-bar-plain);
 }
 .shell[data-scrolled] .nav::before {
   opacity: 1;
@@ -101,6 +107,10 @@
 @container app (max-width: 560px) {
   .shell {
     --nav: 46px;
+  }
+  /* There is only room for one name up there, and it is the page's. */
+  .nav :is(.nav-back, .nav-away) span {
+    display: none;
   }
   .shell-title {
     font-size: 32px;

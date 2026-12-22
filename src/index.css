@@ -620,7 +620,9 @@ body {
     scroll-behavior: auto !important;
   }
 }
-:root[data-motion='reduced'] :is(*, ::before, ::after) {
+:root[data-motion='reduced'] *,
+:root[data-motion='reduced'] ::before,
+:root[data-motion='reduced'] ::after {
   animation-duration: 0.001ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;

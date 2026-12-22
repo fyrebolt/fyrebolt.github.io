@@ -27,6 +27,9 @@
   box-shadow: 0 0 40px rgba(0, 0, 0, 0.16);
   animation: push-in 0.5s var(--ease-spring);
 }
+.push-over[data-arriving] {
+  animation: none;
+}
 .push-over[data-leaving] {
   animation: push-out 0.42s var(--ease-spring) forwards;
 }
