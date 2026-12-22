@@ -64,7 +64,7 @@ export default function AppShell({
         </div>
         <div className="nav-side nav-right">{right}</div>
       </header>
-      <div className="shell-scroll" ref={scroller}>
+      <div className="shell-scroll" ref={scroller} tabIndex={-1}>
         <main className="shell-body" style={{ maxWidth }}>
           {eyebrow && <p className="shell-eyebrow">{eyebrow}</p>}
           {large && <h1 className="shell-title">{title}</h1>}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { clamp, VelocityTracker } from '../os/gesture';
+import { focusPage } from './focus';
 import './push.css';
 
 /** How close to the left edge a swipe back has to start, in px. */
@@ -38,9 +39,15 @@ export default function Push({
 
   const root = useRef<HTMLDivElement>(null);
   const over = useRef<HTMLDivElement>(null);
-  // The page underneath goes inert, so the keyboard has to come along.
+  // The page underneath goes inert, so the keyboard has to come along. Going back
+  // takes it back to the row it left from.
   useEffect(() => {
-    if (open) over.current?.focus({ preventScroll: true });
+    if (!open || !over.current) return;
+    const from = document.activeElement;
+    focusPage(over.current);
+    return () => {
+      if (from instanceof HTMLElement) from.focus({ preventScroll: true });
+    };
   }, [open]);
   const drag = useRef<{ id: number; x: number; w: number; on: boolean } | null>(null);
   const tracker = useRef(new VelocityTracker());

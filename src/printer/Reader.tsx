@@ -29,7 +29,7 @@ export default function Reader({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLCanvasElement>(null);
-  const done = useRef<HTMLButtonElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const closing = useRef(false);
 
   const fly = useCallback(
@@ -60,7 +60,6 @@ export default function Reader({
     el.height = small.height;
     el.getContext('2d')?.drawImage(small, 0, 0);
     const anim = fly('open');
-    done.current?.focus({ preventScroll: true });
     let gone = false;
     drawPage(page, el, MAX_READER_CSS_WIDTH, () => gone).catch((e: unknown) => {
       console.error('Failed to render résumé PDF', e);
@@ -70,6 +69,8 @@ export default function Reader({
       anim?.cancel();
     };
   }, [fly, page, preview]);
+
+  useEffect(() => scroller.current?.focus({ preventScroll: true }), []);
 
   const close = useCallback(() => {
     if (closing.current) return;
@@ -99,7 +100,7 @@ export default function Reader({
     >
       <header className="nav">
         <div className="nav-side">
-          <button ref={done} className="ios-btn ios-btn-ghost" onClick={close}>
+          <button className="ios-btn ios-btn-ghost" onClick={close}>
             Done
           </button>
         </div>
@@ -107,7 +108,9 @@ export default function Reader({
         <div className="nav-side nav-right">{right}</div>
       </header>
       <div
+        ref={scroller}
         className="shell-scroll reader-scroll"
+        tabIndex={-1}
         onClick={(e) => {
           if (e.target === e.currentTarget) close();
         }}

@@ -51,10 +51,13 @@ export default function ControlCenter() {
   }, []);
   useLayoutEffect(() => pull.to(open), [open]);
 
-  // The keyboard goes in with it, and back to where it was afterwards.
+  // The keyboard goes in with it, and back to where it was afterwards. After a
+  // click that is the app behind, which sees to it; with Tab it was the battery.
   useEffect(() => {
     if (!open) return;
     const before = document.activeElement as HTMLElement | null;
+    const byKeyboard = before?.matches(':focus-visible');
+    const { view, front } = stage.state;
     grid.current?.focus({ preventScroll: true });
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape') return;
@@ -65,7 +68,10 @@ export default function ControlCenter() {
     window.addEventListener('keydown', onKey, true);
     return () => {
       window.removeEventListener('keydown', onKey, true);
-      if (document.activeElement === document.body) before?.focus?.({ preventScroll: true });
+      const now = stage.state;
+      if (!byKeyboard || now.panel || now.view !== view || now.front !== front) return;
+      // Once the app has had its turn, or it would only take it back.
+      queueMicrotask(() => before?.focus({ preventScroll: true }));
     };
   }, [open]);
 
