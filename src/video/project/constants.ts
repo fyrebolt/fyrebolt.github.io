@@ -23,6 +23,12 @@ export function clockTime(sec: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
+/** The same, to the tenth of a second. */
+export function clockTenths(sec: number): string {
+  const t = isFinite(sec) && sec > 0 ? Math.floor(Math.round(sec * 1000) / 100) : 0;
+  return `${clockTime(Math.floor(t / 10))}.${t % 10}`;
+}
+
 /**
  * Editing/timeline frame rate — the granularity of keyboard frame-stepping
  * (Left/Right arrow moves the playhead by 1/TIMELINE_FPS seconds). This is the
@@ -34,10 +40,15 @@ const TIMELINE_FPS = 30;
 export const FRAME_SEC = 1 / TIMELINE_FPS;
 
 export const RATIO_LABELS: { key: RatioKey; label: string; hint: string }[] = [
-  { key: '9:16', label: '9:16', hint: 'Shorts / Reels' },
+  { key: '9:16', label: '9:16', hint: 'For Shorts, Reels and Stories' },
+  { key: '4:5', label: '4:5', hint: 'As tall as a post can be' },
   { key: '1:1', label: '1:1', hint: 'Square' },
-  { key: '4:5', label: '4:5', hint: 'Portrait' },
-  { key: 'original', label: 'Original', hint: 'No convert' },
+  { key: 'original', label: 'Original', hint: 'The shape of the first clip' },
 ];
 
-export const FILL_MODES: FillMode[] = ['crop', 'fit', 'blur'];
+/** What to do with a clip that is some other shape. */
+export const FILL_LABELS: { key: FillMode; label: string }[] = [
+  { key: 'crop', label: 'Fill' },
+  { key: 'fit', label: 'Fit' },
+  { key: 'blur', label: 'Blur' },
+];

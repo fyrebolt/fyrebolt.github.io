@@ -34,6 +34,7 @@
 // (keyed by srcId), mirroring how stickers keep their media out of the plain
 // project data. VideoClip therefore carries only serialisable fields.
 
+import type { GlyphName } from '../../ios/glyphs';
 import type { ColorGrade } from './grade';
 import type { Transition } from './transitions';
 import type { Transform } from '../transform/TransformBox';
@@ -319,9 +320,9 @@ export function isBlank(c: VideoClip): boolean {
   return c.kind === 'blank';
 }
 
-/** Glyph for a clip's kind, shared by every place a clip is labelled. */
-export function clipGlyph(kind: ClipKind): string {
-  return kind === 'video' ? '🎬' : kind === 'blank' ? '⬛' : '🖼️';
+/** Symbol for a clip's kind, shared by every place a clip is labelled. */
+export function clipGlyph(kind: ClipKind): GlyphName {
+  return kind === 'video' ? 'clapperboard' : kind === 'blank' ? 'square' : 'image';
 }
 
 /**

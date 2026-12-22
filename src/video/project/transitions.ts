@@ -23,6 +23,7 @@
 // All eight kinds are pure canvas compositing (plus one half-resolution
 // getImageData pass for `glitch`); no external image/video/audio assets.
 
+import type { GlyphName } from '../../ios/glyphs';
 import type { VideoClip } from './clips';
 import { clipLen, clipStartAt, isPlainClip, layoutClips } from './clips';
 
@@ -82,32 +83,31 @@ function hasWindow(tr: Transition): boolean {
 export interface TransitionOption {
   kind: TransitionKind;
   label: string;
-  glyph: string;
-  hint: string;
+  glyph: GlyphName;
 }
 
 /** Pickable kinds, in UI order. */
 export const TRANSITION_OPTIONS: TransitionOption[] = [
-  { kind: 'cut', label: 'Cut', glyph: '│', hint: 'Instant, no overlap' },
-  { kind: 'crossfade', label: 'Crossfade', glyph: '◑', hint: 'Alpha dissolve' },
-  { kind: 'wipe', label: 'Wipe', glyph: '▤', hint: 'Hard-edged sweep' },
-  { kind: 'push', label: 'Push', glyph: '⇥', hint: 'Both frames slide' },
-  { kind: 'iris', label: 'Iris', glyph: '◎', hint: 'Circle reveal' },
-  { kind: 'zoom', label: 'Zoom', glyph: '⤢', hint: 'Blur-through punch' },
-  { kind: 'glitch', label: 'Glitch', glyph: '⌁', hint: 'RGB split + noise' },
-  { kind: 'flash', label: 'Flash', glyph: '✦', hint: 'Blink to white' },
+  { kind: 'cut', label: 'Cut', glyph: 'separator-vertical' },
+  { kind: 'crossfade', label: 'Crossfade', glyph: 'blend' },
+  { kind: 'wipe', label: 'Wipe', glyph: 'panel-left' },
+  { kind: 'push', label: 'Push', glyph: 'arrow-right-to-line' },
+  { kind: 'iris', label: 'Iris', glyph: 'circle-dot' },
+  { kind: 'zoom', label: 'Zoom', glyph: 'maximize-2' },
+  { kind: 'glitch', label: 'Glitch', glyph: 'zap' },
+  { kind: 'flash', label: 'Flash', glyph: 'sun' },
 ];
 
-export const DIR_OPTIONS: { key: TransitionDir; label: string }[] = [
-  { key: 'left', label: '←' },
-  { key: 'right', label: '→' },
-  { key: 'up', label: '↑' },
-  { key: 'down', label: '↓' },
+export const DIR_OPTIONS: { key: TransitionDir; label: string; glyph: GlyphName }[] = [
+  { key: 'left', label: 'Left', glyph: 'arrow-left' },
+  { key: 'right', label: 'Right', glyph: 'arrow-right' },
+  { key: 'up', label: 'Up', glyph: 'arrow-up' },
+  { key: 'down', label: 'Down', glyph: 'arrow-down' },
 ];
 
-/** The glyph shown on a boundary chip. */
-export function glyphOf(kind: TransitionKind): string {
-  return TRANSITION_OPTIONS.find((o) => o.kind === kind)?.glyph ?? '│';
+/** The symbol shown on a boundary chip. */
+export function glyphOf(kind: TransitionKind): GlyphName {
+  return TRANSITION_OPTIONS.find((o) => o.kind === kind)?.glyph ?? 'separator-vertical';
 }
 
 export function labelOf(kind: TransitionKind): string {
