@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { clamp, project, rubberband, VelocityTracker } from '../os/gesture';
+import { clamp, letGo, rubberband, VelocityTracker } from '../os/gesture';
 import { swallowClick } from '../os/links';
 import { reducedMotion } from '../os/settings';
-import { Spring } from '../os/spring';
+import { FrameClock, Spring } from '../os/spring';
 import { stage } from '../os/stage';
 
 /** How long one flick of a wheel holds the pages still for, in ms. */
@@ -58,10 +58,9 @@ export function usePager(ref: RefObject<HTMLDivElement | null>, count: number) {
       };
       if (reducedMotion() || document.visibilityState === 'hidden') return done();
 
-      let last = 0;
+      const clock = new FrameClock();
       const frame = (now: number) => {
-        spring.step(last ? Math.min(0.034, (now - last) / 1000) : 1 / 60);
-        last = now;
+        spring.step(clock.tick(now));
         if (spring.settled) return done();
         place(spring.value);
         flight.current = { raf: requestAnimationFrame(frame), spring };
@@ -195,11 +194,10 @@ export function usePager(ref: RefObject<HTMLDivElement | null>, count: number) {
       if (!moved) return;
       el.classList.remove('is-dragging');
       const v = -tracker.at(e.timeStamp).x;
-      const w = Math.max(1, el.clientWidth);
-      const here = el.scrollLeft / w;
+      const here = el.scrollLeft / Math.max(1, el.clientWidth);
       // A throw turns one page, however hard; a slow drag goes to the nearest.
-      const aimed = Math.round((el.scrollLeft + project(v, 0.992)) / w);
-      goTo(clamp(aimed, Math.floor(here), Math.ceil(here)), v);
+      const left = Math.floor(here);
+      goTo(left + letGo(here - left, v), v);
       swallowClick();
     };
 

@@ -119,6 +119,29 @@ test('letting go sends it where it was heading, not where it is', () => {
   assert.equal(throwIt(200, 150, 1600), 'open', 'nudged up a little');
 });
 
+test('it is judged by where the finger was, not by what has been drawn', () => {
+  // A slow computer can be most of the way through a pull before it has managed
+  // to draw any of it.
+  const pull = new Pull();
+  const el = panel();
+  pull.attach(el);
+  pull.distance = 200;
+  pull.start(0, 0, true);
+  for (let t = 100; t <= 900; t += 100) pull.move((150 * t) / 900, t);
+  assert.ok(el.p < 0.01, 'nothing to see yet');
+  assert.equal(pull.end(960), 'open');
+});
+
+test('a tap that slips isn’t a flick', () => {
+  const pull = new Pull();
+  pull.attach(panel());
+  pull.distance = 200;
+  pull.start(0, 0);
+  pull.move(8, 10);
+  pull.move(16, 20);
+  assert.equal(pull.end(24), 'shut');
+});
+
 test('with the tab in the background it is simply there', () => {
   const pull = new Pull();
   const el = panel();

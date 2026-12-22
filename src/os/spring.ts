@@ -28,6 +28,32 @@ export const CLOSE: SpringParams = { response: 0.42, damping: 0.84 };
 /** Cards rearranging, pages settling, everything else. */
 export const SETTLE: SpringParams = { response: 0.4, damping: 0.9 };
 
+/**
+ * How far to step them each frame. One late frame is a hiccup, usually an app
+ * starting up, and to jump ahead over it would be the thing people noticed: it
+ * counts as a short one. Where every frame is late, they have to be counted in
+ * full, or the whole iPad moves as if through syrup.
+ */
+export class FrameClock {
+  private last = 0;
+  private before: [number, number] = [0, 0];
+
+  /** Seconds to move on by, in the frame at `now` ms. */
+  tick(now: number): number {
+    const gone = this.last ? (now - this.last) / 1000 : 1 / 60;
+    const dt = Math.min(gone, Math.max(0.034, Math.min(...this.before)), 0.25);
+    this.last = now;
+    this.before = [this.before[1], gone];
+    return dt;
+  }
+
+  /** Nothing has been moving. The next frame is the first. */
+  reset() {
+    this.last = 0;
+    this.before = [0, 0];
+  }
+}
+
 export class Spring {
   value: number;
   velocity = 0;

@@ -15,11 +15,11 @@
 import type { ComponentType } from 'react';
 import { flushSync } from 'react-dom';
 import { appById } from './apps.ts';
-import { clamp, lerp, project, resolvePan, rubberband, VelocityTracker } from './gesture.ts';
+import { clamp, lerp, letGo, project, resolvePan, rubberband, VelocityTracker } from './gesture.ts';
 import { deviceMetrics, dragRect, switcherLayout, type DeviceMetrics, type Rect } from './layout.ts';
 import { appForPath, currentUrl, navigate } from './router.ts';
 import { reducedMotion } from './settings.ts';
-import { CLOSE, OPEN, SETTLE, Spring, TRACK, type SpringParams } from './spring.ts';
+import { CLOSE, FrameClock, OPEN, SETTLE, Spring, TRACK, type SpringParams } from './spring.ts';
 
 export type View = 'home' | 'app' | 'switcher';
 
@@ -220,7 +220,7 @@ export class Stage {
   private under = 0;
 
   private raf = 0;
-  private last = 0;
+  private readonly clock = new FrameClock();
   /** Reduced motion, sampled when a movement starts. */
   private still = false;
   private pan: Pan | null = null;
@@ -769,12 +769,13 @@ export class Stage {
     if (c.axis === 'lift' && c.id) {
       const win = this.wins.get(c.id);
       const slot = this.slot(c.id);
-      const landing = (win?.cy.value ?? slot.cy) + project(v.y, 0.992) - slot.cy;
-      if (landing < -slot.h * 0.42) this.quit(c.id);
+      // Where the finger has it, whether or not it has been drawn there yet.
+      const lifted = slot.cy - (win?.cy.target ?? slot.cy);
+      if (letGo(lifted / (slot.h * 0.84), -v.y)) this.quit(c.id);
       else win?.to(slot, SETTLE);
     } else if (c.axis === 'scroll') {
       const max = this.maxScroll();
-      let landing = clamp(this.scroll.value + project(v.x), 0, max);
+      let landing = clamp(this.scroll.target + project(v.x), 0, max);
       if (this.metrics.compact && max > 0) {
         const pitch = max / Math.max(1, this.state.running.length - 1);
         landing = clamp(Math.round(landing / pitch) * pitch, 0, max);
@@ -1125,16 +1126,13 @@ export class Stage {
       return;
     }
     this.still = reducedMotion();
-    this.last = 0;
+    this.clock.reset();
     this.layers?.screen.setAttribute('data-moving', '');
     this.raf = requestAnimationFrame(this.frame);
   }
 
   private frame = (now: number) => {
-    // A long frame (an app mounting, a chunk parsing) slows the motion down for
-    // one tick rather than skipping it: better late than teleported.
-    const dt = this.last ? Math.min(0.034, (now - this.last) / 1000) : 1 / 60;
-    this.last = now;
+    const dt = this.clock.tick(now);
     this.raf = 0;
 
     this.home.step(dt);
