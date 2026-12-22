@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   type CSSProperties,
 } from 'react';
 import Dock from '../home/Dock';
@@ -70,8 +71,10 @@ export default function OS() {
   const paper = wallpaperById(wallpaper);
 
   const pager = useRef<{ count: number; goTo: (i: number) => void } | null>(null);
-  const onPage = useCallback((_: number, count: number, goTo: (i: number) => void) => {
+  const [library, setLibrary] = useState(false);
+  const onPage = useCallback((page: number, count: number, goTo: (i: number) => void) => {
     pager.current = { count, goTo };
+    setLibrary(page === count - 1);
   }, []);
   const openLibrary = useCallback(() => {
     stage.goHome();
@@ -105,6 +108,7 @@ export default function OS() {
           data-view={view}
           data-compact={compact || undefined}
           data-status={status > 0 || undefined}
+          data-library={(library && view === 'home') || undefined}
           onClick={followAppLink}
           onPointerDownCapture={(e) => {
             // With the Dock up over an app, touching anything else puts it away.

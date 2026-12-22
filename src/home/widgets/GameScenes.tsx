@@ -86,16 +86,16 @@ export function RetakeScene() {
         </linearGradient>
       </defs>
       <path fill="url(#sc-set)" d="M0 0h300v300H0z" />
-      <path fill="url(#sc-beam)" d="M176 0h28l64 218H112z" />
-      <path fill="#1b2338" d="M0 206h96v94H0zM214 150h86v150h-86z" />
-      <path fill="#3b4a70" d="M0 206h96v6H0zM214 150h86v6h-86z" />
-      <path fill="#1b2338" d="M96 252h118v48H96z" />
-      <path fill="#2c3856" d="M96 252h118v5H96z" />
+      <path fill="url(#sc-beam)" d="M176 0h28l56 196H120z" />
+      <path fill="#1b2338" d="M0 150h96v150H0zM214 94h86v206h-86z" />
+      <path fill="#3b4a70" d="M0 150h96v6H0zM214 94h86v6h-86z" />
+      <path fill="#1b2338" d="M96 196h118v104H96z" />
+      <path fill="#2c3856" d="M96 196h118v5H96z" />
       <g>
         {[
-          { x: 128, y: 214, o: 0.28 },
-          { x: 150, y: 176, o: 0.5 },
-          { x: 172, y: 138, o: 1 },
+          { x: 128, y: 158, o: 0.34 },
+          { x: 150, y: 120, o: 0.56 },
+          { x: 172, y: 82, o: 1 },
         ].map((p, i) => (
           <g key={i} transform={`translate(${p.x} ${p.y})`} opacity={p.o}>
             <rect width="30" height="38" rx="9" fill={i === 2 ? '#ff6257' : '#8fd8ff'} />
@@ -104,8 +104,8 @@ export function RetakeScene() {
           </g>
         ))}
       </g>
-      <path d="M262 150v-46" stroke="#c9d3ea" strokeWidth="3" strokeLinecap="round" />
-      <path d="M263.5 105h25l-7 8.5 7 8.5h-25z" fill="#ffd60a" />
+      <path d="M262 94v-46" stroke="#c9d3ea" strokeWidth="3" strokeLinecap="round" />
+      <path d="M263.5 49h25l-7 8.5 7 8.5h-25z" fill="#ffd60a" />
     </svg>
   );
 }

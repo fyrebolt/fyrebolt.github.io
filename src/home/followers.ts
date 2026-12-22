@@ -8,7 +8,9 @@
 export interface FollowerSummary {
   account: string;
   followers: number;
-  /** Change over the last `days` days, or null if the history doesn't go back that far. */
+  /** When that was last counted. */
+  asOf: string;
+  /** Change over the `days` days up to then, or null if the history doesn't go back that far. */
   delta: number | null;
   days: number;
   /** Year the history starts. */
@@ -58,6 +60,7 @@ export function summarizeFollowers(
   return {
     account: data.account,
     followers: last.n,
+    asOf: new Date(last.at).toISOString(),
     delta: then >= first.at ? last.n - countAt(then) : null,
     days,
     since: new Date(first.at).getUTCFullYear(),

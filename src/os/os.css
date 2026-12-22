@@ -275,6 +275,11 @@ body {
   visibility: hidden;
   transform-origin: 0 0;
 }
+/* On its way into its icon it is only a picture. What is under it — that icon, or
+   any other — can be pressed already. */
+.screen[data-view='home'] .win {
+  pointer-events: none;
+}
 .win-frame {
   position: relative;
   overflow: clip;
@@ -320,8 +325,11 @@ body {
 .app-late {
   animation: fade-in 0.22s ease both;
 }
+/* Hardly ever seen: most apps are here before their window has finished opening. */
 .app-splash {
   height: 100%;
+  display: grid;
+  place-items: center;
 }
 .win-overlay {
   position: absolute;
