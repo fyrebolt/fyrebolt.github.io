@@ -6,8 +6,8 @@ import Glyph, { type GlyphName } from '../ios/Glyph';
 import Menu, { MenuGroup, MenuItem } from '../ios/Menu';
 import { useFileDrop } from '../ios/useFileDrop';
 import { COMMAND, shortcut } from '../os/device';
+import { setFullScreen } from '../os/fullscreen';
 import { useAppActive, useSettings } from '../os/hooks';
-import { setSettings } from '../os/settings';
 import { Compositor } from './project/Compositor';
 import type { ClipEl } from './project/Compositor';
 import ProjectTimeline, { MAX_ZOOM } from './project/ProjectTimeline';
@@ -3275,7 +3275,7 @@ export default function VideoEditor() {
               </MenuItem>
             </MenuGroup>
             <MenuGroup>
-              <MenuItem icon={expanded ? 'minimize' : 'maximize'} onSelect={() => setSettings({ expanded: !expanded })}>
+              <MenuItem icon={expanded ? 'minimize' : 'maximize'} onSelect={() => setFullScreen(!expanded)}>
                 {expanded ? 'Exit Full Screen' : 'Full Screen'}
               </MenuItem>
               <MenuItem icon="film" disabled={exporting} href="/video-classic/">

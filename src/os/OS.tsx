@@ -11,17 +11,19 @@ import Dock from '../home/Dock';
 import { homeGrid } from '../home/layout';
 import Springboard from '../home/Springboard';
 import AppWindow from './AppWindow';
+import ControlCenter from './ControlCenter';
 import { IconDefs } from './AppArt';
 import { appById } from './apps';
 import { isTouchscreen, useDevice } from './device';
+import { followFullScreen } from './fullscreen';
 import HomeIndicator from './HomeIndicator';
 import { useOS, useSettings } from './hooks';
 import { followAppLink } from './links';
 import { onNavigate, startRouter } from './router';
-import { setSettings } from './settings';
 import { stage } from './stage';
 import StatusBar from './StatusBar';
 import Switcher from './Switcher';
+import { usePull } from './usePull';
 import { wallpaperById } from './wallpapers';
 import './os.css';
 
@@ -62,12 +64,15 @@ export default function OS() {
     startRouter();
     return onNavigate(stage.followAddress);
   }, []);
+  useEffect(followFullScreen, []);
 
   useTabIdentity(wallpaper);
 
   const windows = useOS((s) => s.windows);
   const view = useOS((s) => s.view);
   const dockUp = useOS((s) => s.dockUp);
+  const panel = useOS((s) => s.panel);
+  const corner = usePull('control');
   const paper = wallpaperById(wallpaper);
 
   const pager = useRef<{ count: number; goTo: (i: number) => void } | null>(null);
@@ -109,6 +114,7 @@ export default function OS() {
           data-compact={compact || undefined}
           data-status={status > 0 || undefined}
           data-library={(library && view === 'home') || undefined}
+          data-panel={panel ?? undefined}
           onClick={followAppLink}
           onPointerDownCapture={(e) => {
             // With the Dock up over an app, touching anything else puts it away.
@@ -123,28 +129,30 @@ export default function OS() {
             className="wallpaper-blur"
             style={{ backgroundImage: `url(${paper.blur})` }}
           />
-          <main ref={home} className="home" aria-label="Home Screen" inert={view !== 'home'}>
+          <main
+            ref={home}
+            className="home"
+            aria-label="Home Screen"
+            inert={view !== 'home' || panel !== null}
+          >
             <Springboard grid={grid} compact={compact} onPage={onPage} />
           </main>
           <Switcher />
           {windows.map((id) => (
             <AppWindow key={id} id={id} />
           ))}
-          <div ref={dock} className="dock" inert={view === 'app' && !dockUp}>
+          <div ref={dock} className="dock" inert={(view === 'app' && !dockUp) || panel !== null}>
             <Dock compact={compact} onLibrary={openLibrary} />
           </div>
+          <ControlCenter />
           <StatusBar />
+          {status === 0 && <button className="corner" aria-label="Control Center" {...corner} />}
           <HomeIndicator />
           {brightness < 1 && (
             <div className="dimmer" style={{ opacity: (1 - brightness) * 0.85 }} aria-hidden />
           )}
         </div>
       </div>
-      {mode === 'bleed' && expanded && !isTouchscreen() && (
-        <button className="leave-expanded" onClick={() => setSettings({ expanded: false })}>
-          Exit Full Screen
-        </button>
-      )}
     </div>
   );
 }

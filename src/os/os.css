@@ -448,14 +448,6 @@ body {
   font-weight: 600;
 }
 
-.leave-expanded {
-  position: fixed;
-  top: 10px;
-  left: 50%;
-  z-index: 10;
-  transform: translate(-50%, -160%);
-}
-
 @keyframes fade-in {
   from {
     opacity: 0;
