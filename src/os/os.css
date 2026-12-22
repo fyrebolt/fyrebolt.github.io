@@ -123,6 +123,146 @@
   visibility: hidden;
 }
 
+/* ===== App windows ===== */
+.win {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  transform-origin: 0 0;
+}
+.win-frame {
+  position: relative;
+  overflow: hidden;
+  contain: strict;
+}
+/* The app is always laid out at full size and scaled to fit the frame, so
+   nothing inside it ever reflows because of an animation. The containment also
+   makes this the box that `position: fixed` and `cqw`/`cqh` mean inside an app,
+   which is what lets one be written as if it had the whole browser. */
+.win-content {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--sw);
+  height: var(--sh);
+  transform-origin: 0 0;
+  contain: strict;
+  container: app / size;
+  outline: none;
+}
+.win-cover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 128px;
+  height: 128px;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.screen[data-moving] .win,
+.screen[data-moving] .win-content,
+.screen[data-moving] .win-cover,
+.screen[data-moving] .home,
+.screen[data-moving] .dock {
+  will-change: transform, opacity;
+}
+.screen[data-view='switcher'] .win-frame {
+  box-shadow: 0 calc(10 * var(--u)) calc(34 * var(--u)) rgba(0, 0, 0, 0.26);
+}
+.app {
+  height: 100%;
+}
+.app-late {
+  animation: fade-in 0.22s ease both;
+}
+.app-splash {
+  height: 100%;
+}
+.win-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+}
+.win-overlay > * {
+  pointer-events: auto;
+}
+.app-trouble {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 40px;
+  text-align: center;
+  color: var(--color-text-primary);
+}
+.app-trouble[data-tone='light'] {
+  color: #fff;
+}
+.app-trouble h2 {
+  font-size: 20px;
+  font-weight: 700;
+}
+.app-trouble p {
+  max-width: 38ch;
+  opacity: 0.65;
+}
+.app-trouble .ios-btn {
+  margin-top: 12px;
+}
+
+/* ===== App Switcher ===== */
+.switcher {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  touch-action: none;
+}
+.switcher-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 17px;
+  font-weight: 500;
+}
+.card-title {
+  position: absolute;
+  left: calc(6 * var(--u));
+  bottom: calc(100% + 9 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  color: #fff;
+  font-size: max(12px, calc(14.5 * var(--u)));
+  font-weight: 600;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  animation: fade-in 0.25s 0.08s ease both;
+}
+.card-icon {
+  width: max(18px, calc(24 * var(--u)));
+  height: max(18px, calc(24 * var(--u)));
+}
+.card-hit {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: none;
+}
+.card-hit:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+  border-radius: 16px;
+}
+
 /* ===== App artwork ===== */
 .art {
   position: relative;

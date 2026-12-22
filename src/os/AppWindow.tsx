@@ -1,0 +1,166 @@
+import {
+  Component,
+  createElement,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { AppArtwork } from './AppArt';
+import { appById, type AppDef } from './apps';
+import { AppContext, useOS } from './hooks';
+import { stage } from './stage';
+import { CardHandle } from './Switcher';
+
+/**
+ * One app's window. It exists from the moment the app is opened until it is
+ * thrown away in the switcher; the stage decides where it is and how big.
+ */
+export default function AppWindow({ id }: { id: string }) {
+  const app = appById(id);
+  const root = useRef<HTMLElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const cover = useRef<HTMLDivElement>(null);
+  const [overlay, setOverlay] = useState<HTMLElement | null>(null);
+
+  const active = useOS((s) => s.view === 'app' && s.front === id);
+  const context = useMemo(() => ({ id, active, overlay }), [id, active, overlay]);
+
+  useLayoutEffect(() => {
+    if (!root.current || !frame.current || !content.current || !cover.current) return;
+    stage.attachWindow(id, {
+      root: root.current,
+      frame: frame.current,
+      content: content.current,
+      cover: cover.current,
+    });
+    return () => stage.attachWindow(id, null);
+  }, [id]);
+
+  // Hand the keyboard over with the screen: once an app is in front, keys go to
+  // it, not to the icon that was clicked to open it.
+  useEffect(() => {
+    const el = content.current;
+    if (active && el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+  }, [active]);
+
+  if (!app) return null;
+  return (
+    <section ref={root} className="win" aria-label={app.label} data-app={id}>
+      <div ref={frame} className="win-frame" style={{ background: app.background }}>
+        <div
+          ref={content}
+          className="win-content"
+          tabIndex={-1}
+          inert={!active}
+          // Using an app is what makes it the most recent one.
+          onPointerDownCapture={() => stage.commitRecency()}
+        >
+          <AppContext value={context}>
+            <CrashGuard app={app}>
+              <AppBody app={app} />
+            </CrashGuard>
+            {/* Sheets and dialogs portal into here, so they belong to the window. */}
+            <div ref={setOverlay} className="win-overlay" />
+          </AppContext>
+        </div>
+        <div ref={cover} className="win-cover" aria-hidden>
+          <AppArtwork id={id} />
+        </div>
+      </div>
+      <CardHandle id={id} />
+    </section>
+  );
+}
+
+/**
+ * The app itself, or what stands in for it until its code arrives.
+ *
+ * If the code is already here the app mounts straight away, before its window
+ * starts moving. If it turns up halfway through the opening animation it waits
+ * for the landing: mounting is the one thing expensive enough to be seen.
+ */
+function AppBody({ app }: { app: AppDef }) {
+  const App = useOS(() => stage.moduleFor(app.id));
+  const failed = useOS(() => stage.failed(app.id));
+  const moving = useOS((s) => s.moving);
+  const [mounted, setMounted] = useState(App !== undefined);
+  const [cold] = useState(App === undefined);
+
+  if (App && !mounted && !moving) setMounted(true);
+  if (App && mounted) {
+    return (
+      <div className={cold ? 'app app-late' : 'app'}>
+        {/* Not made here: the stage loads each app's component once and keeps it. */}
+        {createElement(App)}
+      </div>
+    );
+  }
+  if (failed) {
+    return (
+      <Trouble
+        app={app}
+        title={`${app.label} couldn’t be opened`}
+        body="It didn’t finish downloading. Check your connection and try again."
+        onRetry={() => void stage.load(app.id)}
+      />
+    );
+  }
+  return <div className="app-splash" aria-label={`Opening ${app.label}`} role="status" />;
+}
+
+function Trouble({
+  app,
+  title,
+  body,
+  onRetry,
+}: {
+  app: AppDef;
+  title: string;
+  body: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="app-trouble" role="alert" data-tone={app.statusBar}>
+      <h2>{title}</h2>
+      <p>{body}</p>
+      <button className="ios-btn ios-btn-primary" onClick={onRetry}>
+        Try Again
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Every app shares one page now, so one of them throwing must not take the
+ * others — or the iPad — down with it.
+ */
+class CrashGuard extends Component<
+  { app: AppDef; children: ReactNode },
+  { crashed: boolean }
+> {
+  state = { crashed: false };
+
+  static getDerivedStateFromError() {
+    return { crashed: true };
+  }
+
+  componentDidCatch(error: unknown) {
+    console.error(`${this.props.app.label} crashed`, error);
+  }
+
+  render() {
+    if (!this.state.crashed) return this.props.children;
+    return (
+      <Trouble
+        app={this.props.app}
+        title={`${this.props.app.label} quit unexpectedly`}
+        body="Something went wrong inside the app. The rest of the iPad is fine."
+        onRetry={() => this.setState({ crashed: false })}
+      />
+    );
+  }
+}
