@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
+import Glyph from '../../ios/Glyph';
 import type { OutputSize } from '../types';
 import type { Box, GuideSettings, Guide, SnapEnv } from './snapEngine';
 import { snapMove, snapCenter, snapResizeFree } from './snapEngine';
@@ -43,7 +44,14 @@ interface Props {
   others: Box[];
   /** Minimum box size as a fraction of the frame's shorter side. */
   minSize?: number;
-  color?: string;
+  /** Pixels to stand the outline and its handles off by. */
+  pad?: number;
+  /**
+   * Asked before a press on the box moves it. Something small in front of
+   * something big would otherwise be impossible to pick once the big one was:
+   * true means the press has been dealt with.
+   */
+  onPress?: (e: ReactPointerEvent) => boolean;
   onChange: (t: Transform) => void;
   onGuides?: (g: Guide[]) => void;
   onGrab?: () => void;
@@ -70,14 +78,22 @@ export default function TransformBox({
   settings,
   others,
   minSize = 0.03,
-  color = 'var(--color-primary-green)',
+  pad = 0,
+  onPress,
   onChange,
   onGuides,
   onGrab,
 }: Props) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ mode: Mode; orig: Transform; startN: { x: number; y: number }; startAngle: number } | null>(null);
+  const drag = useRef<{
+    mode: Mode;
+    orig: Transform;
+    startN: { x: number; y: number };
+    startAngle: number;
+    /** How far from the corner itself it was taken hold of, in output pixels. */
+    off: { x: number; y: number };
+  } | null>(null);
   const [activeMode, setActiveMode] = useState<Mode | null>(null);
 
   const minPx = minSize * Math.min(out.w, out.h);
@@ -104,7 +120,13 @@ export default function TransformBox({
       const cx = (transform.x + transform.w / 2) * out.w;
       const cy = (transform.y + transform.h / 2) * out.h;
       const startAngle = Math.atan2(n.y * out.h - cy, n.x * out.w - cx);
-      drag.current = { mode, orig: transform, startN: n, startAngle };
+      let off = { x: 0, y: 0 };
+      if (mode !== 'move' && mode !== 'rotate') {
+        const { hx, hy } = HDEF[mode];
+        const corner = rot((hx * transform.w * out.w) / 2, (hy * transform.h * out.h) / 2, transform.rotation);
+        off = { x: n.x * out.w - cx - corner.x, y: n.y * out.h - cy - corner.y };
+      }
+      drag.current = { mode, orig: transform, startN: n, startAngle, off };
       setActiveMode(mode);
     },
     [transform, toNorm, out.w, out.h, onGrab],
@@ -162,7 +184,7 @@ export default function TransformBox({
       const anchorWx = cxPx + anchorOff.x;
       const anchorWy = cyPx + anchorOff.y;
       // Pointer in the box's local (unrotated) frame, relative to the anchor.
-      const pv = rot(n.x * out.w - anchorWx, n.y * out.h - anchorWy, -o.rotation);
+      const pv = rot(n.x * out.w - d.off.x - anchorWx, n.y * out.h - d.off.y - anchorWy, -o.rotation);
 
       let newW = hdef.hx !== 0 ? Math.max(minPx, hdef.hx * pv.x) : owPx;
       let newH = hdef.hy !== 0 ? Math.max(minPx, hdef.hy * pv.y) : ohPx;
@@ -221,49 +243,59 @@ export default function TransformBox({
 
   const handles = resize === 'free' ? FREE_HANDLES : CORNER_HANDLES;
   const degrees = (transform.rotation * 180) / Math.PI;
+  // Above the box, unless that would be off the top of the picture.
+  const turnInside = transform.y < 0.08;
 
   return (
     <div ref={overlayRef} className="absolute inset-0 z-20 touch-none pointer-events-none">
       <div
         ref={boxRef}
-        onPointerDown={(e) => begin(e, 'move')}
+        onPointerDown={(e) => {
+          if (onPress?.(e)) e.stopPropagation();
+          else begin(e, 'move');
+        }}
         onPointerMove={move}
         onPointerUp={end}
-        className="absolute cursor-move pointer-events-auto"
-        style={{
-          left: `${transform.x * 100}%`,
-          top: `${transform.y * 100}%`,
-          width: `${transform.w * 100}%`,
-          height: `${transform.h * 100}%`,
-          transform: `rotate(${degrees}deg)`,
-          transformOrigin: 'center',
-          border: `2px solid ${color}`,
-          boxShadow: '0 0 0 1px rgba(0,0,0,0.35)',
-        }}
+        onPointerCancel={end}
+        className="cam-pick"
+        style={
+          {
+            left: `${transform.x * 100}%`,
+            top: `${transform.y * 100}%`,
+            width: `${transform.w * 100}%`,
+            height: `${transform.h * 100}%`,
+            transform: `rotate(${degrees}deg)`,
+            '--pad': `${pad}px`,
+          } as CSSProperties
+        }
       >
-        {/* rotate handle + stem */}
-        <div className="absolute left-1/2 -top-7 -translate-x-1/2 w-px h-7" style={{ background: color }} />
         <div
           onPointerDown={(e) => begin(e, 'rotate')}
           title="Rotate"
-          className="absolute left-1/2 -top-7 w-3.5 h-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white cursor-grab"
-          style={{ border: `1.5px solid ${color}` }}
-        />
+          className="cam-turn"
+          data-inside={turnInside || undefined}
+        >
+          <Glyph name="rotate-cw" size={13} weight={2.6} />
+        </div>
         {handles.map((mode) => {
           const h = HDEF[mode];
           return (
             <div
               key={mode}
               onPointerDown={(e) => begin(e, mode)}
-              className="absolute w-3 h-3 -translate-x-1/2 -translate-y-1/2 bg-white rounded-sm"
-              style={{ left: h.left, top: h.top, cursor: h.cursor, border: `1px solid ${color}` }}
+              className="cam-grip"
+              style={{
+                left: `calc(${h.left} + ${h.hx} * var(--pad))`,
+                top: `calc(${h.top} + ${h.hy} * var(--pad))`,
+                cursor: h.cursor,
+              }}
             />
           );
         })}
         {activeMode === 'rotate' && (
-          <div className="absolute left-1/2 -top-12 -translate-x-1/2 text-[9px] px-1 rounded bg-black/70 text-white whitespace-nowrap pointer-events-none">
+          <output className="cam-angle" style={{ rotate: `${-degrees}deg` }}>
             {Math.round(((degrees % 360) + 360) % 360)}°
-          </div>
+          </output>
         )}
       </div>
     </div>
