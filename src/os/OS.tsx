@@ -16,6 +16,7 @@ import { IconDefs } from './AppArt';
 import { appById } from './apps';
 import { isTouchscreen, useDevice } from './device';
 import { followFullScreen } from './fullscreen';
+import HomeHint from './HomeHint';
 import HomeIndicator from './HomeIndicator';
 import { useOS, useSettings } from './hooks';
 import { followAppLink } from './links';
@@ -150,6 +151,7 @@ export default function OS() {
           <StatusBar />
           {status === 0 && <button className="corner" aria-label="Control Center" {...corner} />}
           <HomeIndicator />
+          <HomeHint />
           {brightness < 1 && (
             <div className="dimmer" style={{ opacity: (1 - brightness) * 0.85 }} aria-hidden />
           )}
