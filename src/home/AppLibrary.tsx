@@ -7,7 +7,7 @@ import { stage } from '../os/stage';
 import AppIcon from './AppIcon';
 
 const SECTIONS: readonly { id: AppCategory; label: string }[] = [
-  { id: 'work', label: 'Work' },
+  { id: 'essentials', label: 'Essentials' },
   { id: 'games', label: 'Games' },
   { id: 'creativity', label: 'Creativity' },
   { id: 'social', label: 'Social' },

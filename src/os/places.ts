@@ -10,6 +10,7 @@
 import { POSTS, SKILLS } from '../about/data.ts';
 import { PROJECTS, type Project } from '../appstore/projects.ts';
 import type { GlyphName } from '../ios/glyphs.ts';
+import { SETTINGS_PAGES } from '../settings/pages.ts';
 
 export interface Place {
   id: string;
@@ -17,7 +18,7 @@ export interface Place {
   /** The line under it. */
   detail: string;
   /** What it is listed under in Search. */
-  group: 'About Me' | 'Projects';
+  group: 'About Me' | 'Projects' | 'Settings';
   /** The app it is in. Left out for somewhere else on the web. */
   app?: string;
   url: string;
@@ -117,9 +118,23 @@ export const PLACES: readonly Place[] = [
       quick: i < 3,
     }),
   ),
+  ...SETTINGS_PAGES.map(
+    (page): Place => ({
+      id: `settings-${page.id}`,
+      title: page.title,
+      detail: 'Settings',
+      group: 'Settings',
+      app: 'settings',
+      url: `/settings/#${page.id}`,
+      words: page.words,
+      glyph: page.glyph,
+      tint: page.tint,
+      quick: page.id === 'display' || page.id === 'wallpaper' || page.id === 'gestures',
+    }),
+  ),
 ];
 
 /** What is offered before anything has been typed. */
-export const SUGGESTED = ['resume', 'contact'].flatMap(
+export const SUGGESTED = ['resume', 'contact', 'settings-gestures'].flatMap(
   (id) => PLACES.find((p) => p.id === id) ?? [],
 );
