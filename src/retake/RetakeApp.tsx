@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import AppShell from '../ios/AppShell';
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Button } from '../ios';
-import { createEngine, type Hud } from './engine';
+import GameScreen from '../ios/GameScreen';
+import Glyph from '../ios/Glyph';
+import { useMuted } from '../ios/useMuted';
+import { isTouchscreen } from '../os/device';
+import { useAppActive } from '../os/hooks';
+import { createEngine, type Control, type Hud } from './engine';
 import { LEVELS } from './levels';
 import { sfx } from './sfx';
 import './retake.css';
@@ -19,45 +23,32 @@ const EMPTY_HUD: Hud = {
   secondsLeft: LEVELS[0].seconds,
   phase: 'slate',
   ending: null,
-  muted: false,
-  aspect: 30 / 12,
 };
 
 const ENDING_COPY: Record<string, { title: string; line: string }> = {
-  cut: { title: 'Cut.', line: 'That take is in the can — it plays back with the next one.' },
-  died: { title: 'Cut!', line: "Didn't survive the stunt. It still counts as a take." },
-  expired: { title: "That's time.", line: 'The take ran long. It still counts.' },
-  made: { title: "That's a wrap.", line: 'You hit the mark.' },
+  cut: { title: 'Cut', line: 'In the can. It plays back with the next one.' },
+  died: { title: 'Cut!', line: 'Didn’t survive the stunt. It still counts.' },
+  expired: { title: 'That’s Time', line: 'The take ran long. It still counts.' },
 };
 
 export default function RetakeApp() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const padRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<ReturnType<typeof createEngine> | null>(null);
   const [hud, setHud] = useState<Hud>(EMPTY_HUD);
-  const [muted, setMuted] = useState(() => {
-    try {
-      return localStorage.getItem(MUTE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-
-  useEffect(() => {
-    sfx.setMuted(muted);
-    try {
-      localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
-    } catch {
-      /* private mode — the preference just won't stick */
-    }
-  }, [muted]);
+  const [muted, toggleMute] = useMuted(MUTE_KEY, sfx);
+  const active = useAppActive();
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const engine = createEngine(canvas, { onHud: setHud });
+    const engine = createEngine(canvas, {
+      onHud: setHud,
+      // The buttons on screen go down with the keys they stand for.
+      onControl: (k, down) =>
+        padRef.current?.querySelector(`[data-key="${k}"]`)?.toggleAttribute('data-down', down),
+    });
     engineRef.current = engine;
-    engine.setMuted(muted);
-    engine.start();
     // A dev-only handle on the loop. The game is driven by requestAnimationFrame,
     // which never fires in a hidden document, so an automated browser cannot
     // play it — but it can step the world through this and screenshot the
@@ -66,130 +57,221 @@ export default function RetakeApp() {
       (window as unknown as { __retake?: unknown }).__retake = engine;
     }
     return () => {
-      engine.stop();
+      engine.destroy();
       engineRef.current = null;
     };
-    // The engine owns its own loop for the life of the page; muting is pushed
-    // to it separately rather than by tearing it down and rebuilding it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Only while it is in front: the engine listens to the whole window's keys.
   useEffect(() => {
-    engineRef.current?.setMuted(muted);
-  }, [muted]);
+    if (active) engineRef.current?.start();
+    else engineRef.current?.stop();
+  }, [active]);
 
   const { phase } = hud;
+  const rolling = phase === 'rolling';
   const ending = hud.ending ? ENDING_COPY[hud.ending] : null;
   const takesLeft = Math.max(0, hud.takes - hud.ghosts);
+  const advance = () => engineRef.current?.advance();
+  const reshoot = () => engineRef.current?.reshoot();
 
   return (
-    <AppShell
-      title="Retake"
-      maxWidth={1100}
+    <GameScreen
+      muted={muted}
+      onMute={toggleMute}
+      onPause={rolling ? () => engineRef.current?.pause() : undefined}
+      left={
+        <>
+          <span className="rt-name">{hud.levelName}</span>
+          <span className="gs-sub">
+            Shot {hud.levelIndex + 1} of {hud.levelCount}
+          </span>
+        </>
+      }
+      middle={
+        // The film strip: one frame per take, spent and remaining.
+        <div className="rt-strip" role="img" aria-label={`${takesLeft} of ${hud.takes} takes left`}>
+          {Array.from({ length: hud.takes }, (_, i) => (
+            <span
+              key={i}
+              data-state={i < hud.ghosts ? 'spent' : i === hud.ghosts && rolling ? 'rolling' : undefined}
+            />
+          ))}
+        </div>
+      }
       right={
-        <Button variant="ghost" onClick={() => setMuted((m) => !m)} aria-label={muted ? 'Unmute' : 'Mute'}>
-          {muted ? '🔇' : '🔊'}
-        </Button>
+        rolling && (
+          <span className="rt-rec">
+            <i />
+            {hud.secondsLeft}s
+          </span>
+        )
       }
     >
-      <div className="rt-wrap">
+      <canvas ref={canvasRef} className="rt-canvas" aria-label={`${hud.levelName} — the stage`} />
+
+      <div className="rt-pad" ref={padRef} data-off={!rolling || undefined}>
+        <div>
+          <PadKey k="left" label="Left" engine={engineRef}>
+            <Glyph name="arrow-left" size={22} weight={2.4} />
+          </PadKey>
+          <PadKey k="right" label="Right" engine={engineRef}>
+            <Glyph name="arrow-right" size={22} weight={2.4} />
+          </PadKey>
+        </div>
+        <div>
+          <Button onClick={() => engineRef.current?.cut()} disabled={!rolling}>
+            Cut {!isTouchscreen() && <kbd>R</kbd>}
+          </Button>
+          <Button onClick={reshoot}>
+            Reshoot {!isTouchscreen() && <kbd>esc</kbd>}
+          </Button>
+        </div>
+        <div>
+          <PadKey k="jump" label="Jump" engine={engineRef} wide>
+            Jump
+          </PadKey>
+        </div>
+      </div>
+
+      {phase === 'cut' && ending && (
+        <div className="rt-cut" role="status">
+          <strong>{ending.title}</strong>
+          <span>{ending.line}</span>
+        </div>
+      )}
+
+      {/* Everything that waits for the player. Tapping anywhere gets on with it,
+          as Space does. */}
+      {!rolling && phase !== 'cut' && (
         <div
-          className="rt-stage"
-          style={{ '--rt-aspect': hud.aspect } as React.CSSProperties}
+          className="gs-scrim"
+          data-slate={phase === 'slate' || undefined}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) advance();
+          }}
         >
-          <canvas ref={canvasRef} className="rt-canvas" aria-label={`${hud.levelName} — the stage`} />
+          {phase === 'slate' && <Slate hud={hud} onRoll={advance} />}
 
-          {/* The slate: what a take opens on. */}
-          {phase === 'slate' && (
-            <Slate hud={hud} onRoll={() => engineRef.current?.advance()} />
-          )}
-
-          {phase === 'cut' && ending && (
-            <div className="rt-card rt-card-cut">
-              <p className="rt-card-title">{ending.title}</p>
-              <p className="rt-card-line">{ending.line}</p>
+          {phase === 'paused' && (
+            <div className="gs-panel">
+              <h2>Paused</h2>
+              <p>
+                {hud.levelName}, take {hud.take}
+              </p>
+              <div className="gs-actions">
+                <Button variant="primary" onClick={advance}>
+                  Resume
+                </Button>
+                <Button onClick={reshoot}>Reshoot the Scene</Button>
+              </div>
             </div>
           )}
 
           {phase === 'wrap' && (
-            <div className="rt-card rt-card-wrap">
-              <p className="rt-card-title">That&apos;s a wrap.</p>
-              <p className="rt-card-line">
-                {hud.levelName} — printed in {hud.ghosts + 1} take{hud.ghosts ? 's' : ''}.
+            <div className="gs-panel rt-wrap">
+              <h2>That’s a Wrap</h2>
+              <p>
+                {hud.levelName}, in {hud.ghosts + 1} take{hud.ghosts ? 's' : ''}.
               </p>
-              <Button variant="primary" onClick={() => engineRef.current?.advance()}>
-                {hud.levelIndex + 1 < hud.levelCount ? 'Next setup →' : 'Back to the first setup'}
-              </Button>
+              <div className="gs-actions">
+                <Button variant="primary" onClick={advance}>
+                  {hud.levelIndex + 1 < hud.levelCount ? 'Next Shot' : 'Back to the First Shot'}
+                </Button>
+                <Button onClick={reshoot}>Shoot It Again</Button>
+              </div>
             </div>
           )}
 
           {phase === 'out-of-takes' && (
-            <div className="rt-card rt-card-out">
-              <p className="rt-card-title">Out of takes.</p>
-              <p className="rt-card-line">
-                The stand-ins are in the wrong places. Shoot the scene again.
-              </p>
-              <Button variant="primary" onClick={() => engineRef.current?.reshoot()}>
-                Reshoot the scene
-              </Button>
+            <div className="gs-panel rt-out">
+              <h2>Out of Takes</h2>
+              <p>The stand-ins are in the wrong places. Shoot the scene again.</p>
+              <div className="gs-actions">
+                <Button variant="primary" onClick={reshoot}>
+                  Reshoot the Scene
+                </Button>
+              </div>
             </div>
           )}
         </div>
+      )}
+    </GameScreen>
+  );
+}
 
-        {/* ===== The film strip: one frame per take, spent and remaining ===== */}
-        <div className="rt-hud">
-          <div className="rt-hud-left">
-            <span className="rt-shot">
-              Shot {hud.levelIndex + 1}/{hud.levelCount}
-            </span>
-            <span className="rt-name">{hud.levelName}</span>
-          </div>
-
-          <div className="rt-strip" aria-label={`${takesLeft} of ${hud.takes} takes left`}>
-            {Array.from({ length: hud.takes }, (_, i) => (
-              <span
-                key={i}
-                className={`rt-frame ${i < hud.ghosts ? 'is-spent' : ''} ${
-                  i === hud.ghosts && phase === 'rolling' ? 'is-rolling' : ''
-                }`}
-              />
-            ))}
-          </div>
-
-          <div className="rt-hud-right">
-            {phase === 'rolling' && <span className="rt-rolling">● REC {hud.secondsLeft}s</span>}
-            <Button onClick={() => engineRef.current?.cut()} disabled={phase !== 'rolling'}>
-              Cut (R)
-            </Button>
-            <Button variant="ghost" onClick={() => engineRef.current?.reshoot()}>
-              Reshoot
-            </Button>
-          </div>
-        </div>
-
-        <p className="rt-keys">
-          <kbd>←</kbd> <kbd>→</kbd> move · <kbd>Space</kbd> jump · <kbd>R</kbd> cut the take ·
-          <kbd>Esc</kbd> reshoot the scene
-        </p>
-      </div>
-    </AppShell>
+/** A key on the screen. It is held for as long as a finger is on it. */
+function PadKey({
+  k,
+  label,
+  wide = false,
+  engine,
+  children,
+}: {
+  k: Control;
+  label: string;
+  wide?: boolean;
+  engine: { current: ReturnType<typeof createEngine> | null };
+  children: ReactNode;
+}) {
+  const hold = (down: boolean) => (e: PointerEvent<HTMLButtonElement>) => {
+    if (down) {
+      // Keep focus where it was, and keep hold of the finger if it slides off.
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    engine.current?.press(k, down);
+  };
+  return (
+    <button
+      className="rt-key"
+      data-key={k}
+      data-wide={wide || undefined}
+      aria-label={label}
+      tabIndex={-1}
+      onPointerDown={hold(true)}
+      onPointerUp={hold(false)}
+      onPointerCancel={hold(false)}
+      onLostPointerCapture={hold(false)}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {children}
+    </button>
   );
 }
 
 function Slate({ hud, onRoll }: { hud: Hud; onRoll: () => void }) {
   return (
-    <div className="rt-card rt-card-slate">
-      <div className="rt-slate-top" aria-hidden>
-        <span className="rt-clap" />
-      </div>
-      <p className="rt-slate-shot">
-        Shot {hud.levelIndex + 1} · Take {hud.take} of {hud.takes}
-      </p>
-      <p className="rt-card-title">{hud.levelName}</p>
-      <p className="rt-card-line">{hud.hint}</p>
+    <div className="rt-slate" key={hud.levelIndex}>
+      <div className="rt-clap" aria-hidden />
+      <div className="rt-clap" data-lower aria-hidden />
+      <dl>
+        <div>
+          <dt>Shot</dt>
+          <dd>{hud.levelIndex + 1}</dd>
+        </div>
+        <div>
+          <dt>Take</dt>
+          <dd>{hud.take}</dd>
+        </div>
+        <div>
+          <dt>Takes Left</dt>
+          <dd>{hud.takes - hud.ghosts}</dd>
+        </div>
+      </dl>
+      <h2>{hud.levelName}</h2>
+      <p>{hint(hud)}</p>
       <Button variant="primary" onClick={onRoll}>
-        Roll it (Space)
+        Roll It {!isTouchscreen() && <kbd>space</kbd>}
       </Button>
     </div>
   );
+}
+
+/** The levels explain themselves in keys, which is no help without any. */
+function hint(hud: Hud): string {
+  if (!isTouchscreen()) return hud.hint;
+  return hud.hint
+    .replace('Arrows or A/D to move, Space to jump.', 'Move with the arrows, and jump.')
+    .replace('Press R to cut', 'Tap Cut');
 }

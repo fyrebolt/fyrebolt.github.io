@@ -12,13 +12,13 @@
 // recorded on one machine is replayed step-for-step on the same one.
 
 import { LEVELS } from './levels';
-import { draw, shotAspect } from './render';
+import { draw } from './render';
 import { sfx } from './sfx';
 import { bankTake, createSim, cutTake, elapsed, remaining, stepSim, type SimState } from './sim';
 import { FIXED_DT, NO_INPUT, type Input, type Level, type Take } from './types';
 
 /** What the shot is currently doing. */
-export type Phase = 'slate' | 'rolling' | 'cut' | 'wrap' | 'out-of-takes';
+export type Phase = 'slate' | 'rolling' | 'paused' | 'cut' | 'wrap' | 'out-of-takes';
 
 export interface Hud {
   levelIndex: number;
@@ -33,13 +33,14 @@ export interface Hud {
   phase: Phase;
   /** How the take that just finished ended. */
   ending: SimState['ending'];
-  muted: boolean;
-  /** Width/height of the composed shot, for the stage box. */
-  aspect: number;
 }
+
+export type Control = 'left' | 'right' | 'jump';
 
 export interface EngineOptions {
   onHud: (hud: Hud) => void;
+  /** A control went down or came up, from the keyboard or from the screen. */
+  onControl?: (k: Control, down: boolean) => void;
   startAt?: number;
 }
 
@@ -59,7 +60,6 @@ export function createEngine(canvas: HTMLCanvasElement, opts: EngineOptions) {
   let sim: SimState = createSim(level, ghosts);
   let phase: Phase = 'slate';
   let phaseTimer = 0;
-  let muted = false;
   let raf = 0;
   let last = 0;
   let acc = 0;
@@ -67,6 +67,11 @@ export function createEngine(canvas: HTMLCanvasElement, opts: EngineOptions) {
 
   const keys = { left: false, right: false, jump: false };
   const input = (): Input => (phase === 'rolling' ? keys : NO_INPUT);
+  function setKey(k: Control, down: boolean) {
+    if (keys[k] === down) return;
+    keys[k] = down;
+    opts.onControl?.(k, down);
+  }
 
   // --- HUD, pushed rather than polled, and only when it changes ---
   let hudKey = '';
@@ -82,10 +87,8 @@ export function createEngine(canvas: HTMLCanvasElement, opts: EngineOptions) {
       secondsLeft: Math.ceil(remaining(sim)),
       phase,
       ending: sim.ending,
-      muted,
-      aspect: shotAspect(level),
     };
-    const k = `${hud.levelIndex}|${hud.take}|${hud.phase}|${hud.secondsLeft}|${hud.ending}|${hud.muted}`;
+    const k = `${hud.levelIndex}|${hud.take}|${hud.phase}|${hud.secondsLeft}|${hud.ending}`;
     if (!force && k === hudKey) return;
     hudKey = k;
     opts.onHud(hud);
@@ -149,9 +152,19 @@ export function createEngine(canvas: HTMLCanvasElement, opts: EngineOptions) {
     endTake();
   }
 
+  /** Hold the take where it is. It picks up from the same frame. */
+  function pause() {
+    if (phase !== 'rolling') return;
+    phase = 'paused';
+    pushHud(true);
+  }
+
   /** Space/Enter: whatever "get on with it" means in the current phase. */
   function advance() {
-    if (phase === 'slate') rollTake();
+    if (phase === 'paused') {
+      phase = 'rolling';
+      pushHud(true);
+    } else if (phase === 'slate') rollTake();
     else if (phase === 'cut') rollTake();
     else if (phase === 'out-of-takes') reshoot();
     else if (phase === 'wrap') {
@@ -178,7 +191,9 @@ export function createEngine(canvas: HTMLCanvasElement, opts: EngineOptions) {
     } else {
       acc = 0;
       phaseTimer += dt;
-      if (phase === 'cut' && phaseTimer >= CUT_PAUSE) rollTake();
+      if (phase === 'paused') {
+        /* nothing moves */
+      } else if (phase === 'cut' && phaseTimer >= CUT_PAUSE) rollTake();
       else if (phase === 'wrap' && phaseTimer >= WRAP_PAUSE) {
         // Hold on the wrap card until the player moves on themselves; only the
         // last level loops, so finishing the game doesn't yank you elsewhere.
@@ -205,10 +220,10 @@ export function createEngine(canvas: HTMLCanvasElement, opts: EngineOptions) {
   function onKeyDown(e: KeyboardEvent) {
     if (e.repeat && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     switch (e.key) {
-      case 'ArrowLeft': case 'a': case 'A': keys.left = true; e.preventDefault(); break;
-      case 'ArrowRight': case 'd': case 'D': keys.right = true; e.preventDefault(); break;
+      case 'ArrowLeft': case 'a': case 'A': setKey('left', true); e.preventDefault(); break;
+      case 'ArrowRight': case 'd': case 'D': setKey('right', true); e.preventDefault(); break;
       case 'ArrowUp': case 'w': case 'W': case ' ':
-        keys.jump = true;
+        setKey('jump', true);
         e.preventDefault();
         if (phase !== 'rolling') advance();
         break;
@@ -220,19 +235,30 @@ export function createEngine(canvas: HTMLCanvasElement, opts: EngineOptions) {
   }
   function onKeyUp(e: KeyboardEvent) {
     switch (e.key) {
-      case 'ArrowLeft': case 'a': case 'A': keys.left = false; break;
-      case 'ArrowRight': case 'd': case 'D': keys.right = false; break;
-      case 'ArrowUp': case 'w': case 'W': case ' ': keys.jump = false; break;
+      case 'ArrowLeft': case 'a': case 'A': setKey('left', false); break;
+      case 'ArrowRight': case 'd': case 'D': setKey('right', false); break;
+      case 'ArrowUp': case 'w': case 'W': case ' ': setKey('jump', false); break;
       default: break;
     }
   }
   /** Losing focus mid-run would otherwise leave a key stuck down. */
-  function onBlur() { keys.left = keys.right = keys.jump = false; }
+  function onBlur() {
+    setKey('left', false);
+    setKey('right', false);
+    setKey('jump', false);
+  }
+  function onHidden() { if (document.hidden) pause(); }
+
+  // A resized canvas is a blank one, and with the loop asleep nothing repaints it.
+  const ro = new ResizeObserver(() => { if (!running) render(); });
+  ro.observe(canvas);
 
   return {
+    /** The game is in front: listen, and draw. */
     start() {
       if (running) return;
       running = true;
+      document.addEventListener('visibilitychange', onHidden);
       window.addEventListener('keydown', onKeyDown);
       window.addEventListener('keyup', onKeyUp);
       window.addEventListener('blur', onBlur);
@@ -244,18 +270,27 @@ export function createEngine(canvas: HTMLCanvasElement, opts: EngineOptions) {
       raf = requestAnimationFrame(frame);
       pushHud(true);
     },
+    /** Something else is. A take in progress is held until the player comes back. */
     stop() {
+      if (!running) return;
       running = false;
+      pause();
+      onBlur();
       cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', onHidden);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     },
+    destroy() {
+      this.stop();
+      ro.disconnect();
+    },
+    pause,
     cut,
     advance,
     reshoot,
     loadLevel,
-    setMuted(v: boolean) { muted = v; sfx.setMuted(v); pushHud(true); },
     /** Test seam: drive the world without an animation frame. */
     stepFor(seconds: number) {
       let t = seconds;
@@ -267,7 +302,11 @@ export function createEngine(canvas: HTMLCanvasElement, opts: EngineOptions) {
       render();
       pushHud();
     },
-    press(k: 'left' | 'right' | 'jump', down: boolean) { keys[k] = down; },
+    /** The on-screen controls, standing in for the keyboard. */
+    press(k: Control, down: boolean) {
+      setKey(k, down);
+      if (down && k === 'jump' && phase === 'cut') advance();
+    },
     get phase() { return phase; },
     get elapsed() { return elapsed(sim); },
   };
