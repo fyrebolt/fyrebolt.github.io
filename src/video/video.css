@@ -522,3 +522,223 @@
   background: var(--color-fill-strong);
   opacity: 1;
 }
+
+/* Things there are several of. */
+.cam-list > button,
+.cam-layers > div {
+  position: relative;
+  width: calc(100% + 26px);
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-inline: -13px;
+  padding: 0 13px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cam-list > button:hover,
+.cam-layers > div:hover {
+  background: var(--color-glass-hover);
+}
+.cam-list > button[aria-pressed='true'] {
+  background: var(--color-fill);
+}
+.cam-list > * + *::before,
+.cam-layers > div + div::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 13px;
+  border-top: 1px solid var(--color-hairline);
+}
+.cam-layers > div + div::before {
+  left: 52px;
+}
+.cam-list button > span:last-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cam-list small {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cam-open {
+  position: relative;
+  padding: 12px 0 0;
+}
+.cam-open > .cam-action {
+  border-top: 1px solid var(--color-hairline);
+}
+.cam-swatch {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+}
+.cam-dots {
+  display: flex;
+  justify-content: space-between;
+  padding: 13px 4px 7px;
+}
+.cam-dots button {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.cam-dots [aria-pressed='true'] {
+  box-shadow: 0 0 0 2.5px var(--card), 0 0 0 4.5px #fff;
+}
+.cam-layers > div {
+  gap: 0;
+  padding-right: 6px;
+}
+.cam-layers > div > button:first-child {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cam-layers span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cam-layers [data-hidden] > button:first-child {
+  opacity: 0.42;
+}
+.cam-layers .cam-tool {
+  width: 34px;
+  height: 34px;
+  color: var(--color-text-faint);
+}
+.cam-layers .cam-tool:is(:hover, [data-on]) {
+  color: var(--color-text-primary);
+}
+
+.cam-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cam-card > .cam-words {
+  padding: 11px 0;
+}
+.cam-words button {
+  height: 30px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--color-fill);
+  color: var(--color-text-primary);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.cam-words [aria-pressed='true'] {
+  background: var(--color-accent);
+  color: #1c1c1e;
+  font-weight: 600;
+}
+.cam-stepper {
+  flex: none;
+  display: flex;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--color-fill);
+}
+.cam-stepper button {
+  width: 44px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+.cam-stepper button + button {
+  border-left: 1px solid var(--color-hairline);
+}
+.cam-stepper button:hover:not(:disabled) {
+  background: var(--color-fill);
+}
+.cam-stepper button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.cam-card > .curve {
+  margin-block: 11px;
+  border: 0;
+}
+
+/* Something about a layer to know before wondering why. */
+.cam-flag {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 12px;
+  padding: 0 6px 0 13px;
+  border-radius: 13px;
+  background: var(--color-fill);
+  color: var(--color-text-secondary);
+  font-size: 13.5px;
+}
+.cam-flag > span {
+  flex: 1;
+}
+.cam-flag button {
+  height: 38px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cam-pad {
+  position: relative;
+  margin: 11px auto;
+}
+.cam-card > .cam-pad + * {
+  border-top: 0;
+}
+.cam-pad canvas {
+  width: 100%;
+  display: block;
+  border-radius: 12px;
+  background: #0e0e10;
+  touch-action: none;
+}
+.cam-pad canvas[data-editable] {
+  cursor: crosshair;
+}
+.cam-pad p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  pointer-events: none;
+}
+.cam-pad canvas:active + p {
+  display: none;
+}
