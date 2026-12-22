@@ -1,4 +1,4 @@
-import { useState, type RefObject } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { MenuGroup, MenuItem, Popover } from '../ios/Menu';
 import AppArt from '../os/AppArt';
@@ -14,6 +14,8 @@ export interface Held {
   screen: HTMLElement;
   rect: Rect;
   byKeyboard: boolean;
+  /** The finger that did it, and is still down. */
+  finger?: number;
 }
 
 /**
@@ -32,7 +34,8 @@ export default function IconMenu({
   onClose: () => void;
 }) {
   const [layer, setLayer] = useState<HTMLElement | null>(null);
-  const { rect } = held;
+  const { rect, finger } = held;
+  useSlide(layer, finger);
   const url = window.location.origin + app.route;
   const share = isTouchscreen() && 'share' in navigator;
   const places = quickPlaces(app.id);
@@ -93,4 +96,47 @@ export default function IconMenu({
     </div>,
     held.screen,
   );
+}
+
+/**
+ * The finger that brought the menu up can go straight on to something in it, and
+ * choose that by letting go. Until it does, it is no use to anything else: the
+ * Home Screen would take it for a pull.
+ */
+function useSlide(menu: HTMLElement | null, finger?: number) {
+  useEffect(() => {
+    if (!menu || finger === undefined) return;
+    let over: HTMLElement | null = null;
+    const point = (item: HTMLElement | null) => {
+      if (item === over) return;
+      over?.removeAttribute('data-over');
+      item?.setAttribute('data-over', '');
+      over = item;
+    };
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerId !== finger) return;
+      e.stopPropagation();
+      const item = document
+        .elementFromPoint(e.clientX, e.clientY)
+        ?.closest<HTMLElement>('.menu-item:not(:disabled)');
+      point(item && menu.contains(item) ? item : null);
+    };
+    const onEnd = (e: PointerEvent) => {
+      if (e.pointerId !== finger) return;
+      e.stopPropagation();
+      stop();
+      const chosen = over;
+      point(null);
+      if (e.type === 'pointerup') chosen?.click();
+    };
+    const stop = () => {
+      window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointerup', onEnd, true);
+      window.removeEventListener('pointercancel', onEnd, true);
+    };
+    window.addEventListener('pointermove', onMove, true);
+    window.addEventListener('pointerup', onEnd, true);
+    window.addEventListener('pointercancel', onEnd, true);
+    return stop;
+  }, [menu, finger]);
 }

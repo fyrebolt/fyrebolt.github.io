@@ -53,7 +53,8 @@
   background: var(--color-fill);
   outline: none;
 }
-.menu-item:active {
+.menu-item:active,
+.menu-item[data-over] {
   background: var(--color-fill-strong);
 }
 .menu-item:disabled {

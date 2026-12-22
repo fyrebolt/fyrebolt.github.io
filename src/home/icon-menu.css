@@ -19,6 +19,10 @@
   opacity: 0;
   transition: opacity 0.16s ease;
 }
+/* The finger that brought it up may still be moving. The pages stay put. */
+.screen:has(> .icon-menu) .pager {
+  overflow: hidden;
+}
 .icon-menu-art {
   position: absolute;
   translate: -50% -50%;
