@@ -36,7 +36,11 @@ export default function AppLibrary({ compact }: { compact: boolean }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') setQuery('');
+            if (e.key === 'Escape') {
+              if (query) setQuery('');
+              // With nothing left to clear, it goes on to turn the page back.
+              else e.currentTarget.blur();
+            }
             if (e.key === 'Enter' && found[0]) stage.launch(found[0].id);
           }}
         />

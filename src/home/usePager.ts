@@ -125,15 +125,16 @@ export function usePager(ref: RefObject<HTMLDivElement | null>, count: number) {
     return () => el.removeEventListener('wheel', onWheel);
   }, [goTo, ref]);
 
-  // The arrow keys, wherever the focus happens to be.
+  // The arrow keys, wherever the focus happens to be, and Esc for the first page.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const by = { ArrowLeft: -1, ArrowRight: 1, Escape: -pageRef.current }[e.key];
+      if (!by) return;
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
       const { view, panel } = stage.state;
       if (view !== 'home' || panel || isEditing(document.activeElement)) return;
       e.preventDefault();
-      goTo(pageRef.current + (e.key === 'ArrowRight' ? 1 : -1));
+      goTo(pageRef.current + by);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
