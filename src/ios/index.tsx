@@ -7,7 +7,9 @@ import type {
   CSSProperties,
   InputHTMLAttributes,
   ReactNode,
+  Ref,
 } from 'react';
+import Glyph from './Glyph';
 import Squircle from './Squircle';
 
 export { default as Squircle } from './Squircle';
@@ -25,6 +27,85 @@ export function Button({
     <button className={`ios-btn ${v} ${className}`} {...rest}>
       {children}
     </button>
+  );
+}
+
+/**
+ * A titled block on a page, laid out the way Settings does it: the name above,
+ * the contents in a card, anything worth explaining underneath.
+ */
+export function Group({
+  title,
+  action,
+  note,
+  flush = false,
+  className = '',
+  ref,
+  children,
+}: {
+  title?: ReactNode;
+  /** Sits at the far end of the title. */
+  action?: ReactNode;
+  note?: ReactNode;
+  /** For rows (`.ios-row`), which bring their own padding. */
+  flush?: boolean;
+  className?: string;
+  ref?: Ref<HTMLElement>;
+  children: ReactNode;
+}) {
+  return (
+    <section className={`ios-group ${className}`} ref={ref}>
+      {(title || action) && (
+        <header>
+          <h2>{title}</h2>
+          {action}
+        </header>
+      )}
+      <div className="ios-card" data-flush={flush || undefined}>
+        {children}
+      </div>
+      {note && <p className="ios-group-note">{note}</p>}
+    </section>
+  );
+}
+
+/** The way back from a pushed page, named after where it goes. */
+export function Back({ to, onClick }: { to: string; onClick: () => void }) {
+  return (
+    <button className="nav-back" onClick={onClick}>
+      <Glyph name="chevron-left" size={25} weight={2.2} />
+      {to}
+    </button>
+  );
+}
+
+export function SearchField({
+  value,
+  onChange,
+  placeholder = 'Search',
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+}) {
+  return (
+    <label className="ios-search">
+      <Glyph name="search" size={17} weight={2.2} />
+      <input
+        type="search"
+        value={value}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        autoComplete="off"
+        spellCheck={false}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {value && (
+        <button type="button" aria-label="Clear" onClick={() => onChange('')}>
+          <Glyph name="x" size={11} weight={3.6} />
+        </button>
+      )}
+    </label>
   );
 }
 

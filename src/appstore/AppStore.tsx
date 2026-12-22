@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { gameOfTheDay } from '../home/widgets/scenes';
+import { Back } from '../ios';
 import AppShell from '../ios/AppShell';
 import Glyph, { type GlyphName } from '../ios/Glyph';
 import { GLYPHS } from '../ios/glyphs';
@@ -129,12 +130,7 @@ function ProductPage({ project, onBack }: { project: Project; onBack: () => void
       titleAfter={120}
       plain
       maxWidth={940}
-      left={
-        <button className="nav-back" onClick={onBack}>
-          <Glyph name="chevron-left" size={25} weight={2.2} />
-          App Store
-        </button>
-      }
+      left={<Back to="App Store" onClick={onBack} />}
     >
       <article className="product">
         <header className="product-head">

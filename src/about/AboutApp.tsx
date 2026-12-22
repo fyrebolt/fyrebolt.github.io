@@ -1,5 +1,5 @@
-import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
-import { Button } from '../ios';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Button, Group } from '../ios';
 import AppShell from '../ios/AppShell';
 import Glyph from '../ios/Glyph';
 import AppArt from '../os/AppArt';
@@ -60,7 +60,7 @@ export default function AboutApp() {
           </Group>
 
           <Group title="Résumé" flush>
-            <a className="about-row" href="/printer/">
+            <a className="ios-row about-row" href="/printer/">
               <span className="about-row-icon">
                 <AppArt id="printer" />
               </span>
@@ -87,28 +87,6 @@ export default function AboutApp() {
   );
 }
 
-function Group({
-  title,
-  flush = false,
-  ref,
-  children,
-}: {
-  title: string;
-  /** Rows that run edge to edge, rather than a padded card. */
-  flush?: boolean;
-  ref?: React.Ref<HTMLElement>;
-  children: ReactNode;
-}) {
-  return (
-    <section className="about-group" ref={ref}>
-      <h2>{title}</h2>
-      <div className="ios-card" data-flush={flush || undefined}>
-        {children}
-      </div>
-    </section>
-  );
-}
-
 function PostRow({ post }: { post: Post }) {
   const { title, date, excerpt, tags, url } = post;
   const body = (
@@ -119,9 +97,9 @@ function PostRow({ post }: { post: Post }) {
     </span>
   );
   // Not published anywhere yet: nothing to open, so nothing that looks as if it would.
-  if (!url || url === '#') return <div className="about-row">{body}</div>;
+  if (!url || url === '#') return <div className="ios-row about-row">{body}</div>;
   return (
-    <a className="about-row" href={url} target="_blank" rel="noopener noreferrer">
+    <a className="ios-row about-row" href={url} target="_blank" rel="noopener noreferrer">
       {body}
       <Glyph name="chevron-right" className="about-chevron" />
     </a>

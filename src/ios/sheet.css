@@ -1,0 +1,130 @@
+/* A card over the app. See Sheet.tsx. `--pull` is how far down it has been
+   dragged, and only exists while it is. */
+.sheet-veil {
+  position: absolute;
+  inset: 0;
+  padding: calc(var(--status) + 14px) 20px 34px;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.26);
+  animation: sheet-dim 0.3s ease both;
+}
+:root[data-theme='dark'] .sheet-veil {
+  background: rgba(0, 0, 0, 0.52);
+}
+.sheet-veil[data-leaving] {
+  pointer-events: none;
+  animation: sheet-undim 0.3s ease both;
+}
+.sheet {
+  width: min(480px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 34px;
+  background: var(--color-bg-primary);
+  box-shadow: var(--shadow-3);
+  outline: none;
+  translate: 0 var(--pull, 0px);
+  transition: translate 0.4s var(--ease-spring);
+  animation: sheet-in 0.5s var(--ease-spring);
+}
+:root[data-theme='dark'] .sheet {
+  --color-bg-primary: #1c1c1e;
+  --color-bg-surface: #2c2c2e;
+}
+.sheet[data-wide] {
+  width: min(660px, 100%);
+}
+.sheet[data-pulling] {
+  transition: none;
+}
+[data-leaving] > .sheet {
+  animation: sheet-out 0.3s cubic-bezier(0.4, 0, 0.9, 0.6) forwards;
+}
+.sheet > header {
+  flex: none;
+  position: relative;
+  min-height: 62px;
+  padding: 13px 66px;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sheet > header h2 {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheet > header .nav-icon {
+  position: absolute;
+  top: 13px;
+  right: 14px;
+  background: var(--color-fill);
+  color: var(--color-text-secondary);
+}
+.sheet > header .nav-icon:hover {
+  background: var(--color-fill-strong);
+}
+.sheet-body {
+  flex: 1;
+  min-height: 0;
+  padding: 2px 18px 24px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+/* With no room beside it, it stands on the bottom of the screen. */
+@container app (max-width: 560px) {
+  .sheet-veil {
+    padding: calc(var(--status) + 14px) 0 0;
+    place-items: end stretch;
+  }
+  .sheet,
+  .sheet[data-wide] {
+    width: 100%;
+    border-radius: 34px 34px 0 0;
+  }
+  .sheet > header::before {
+    content: '';
+    position: absolute;
+    top: 6px;
+    left: calc(50% - 18px);
+    width: 36px;
+    height: 5px;
+    border-radius: 9px;
+    background: var(--color-text-faint);
+    opacity: 0.6;
+  }
+  .sheet-body {
+    padding-bottom: 40px;
+  }
+}
+
+@keyframes sheet-dim {
+  from {
+    background-color: transparent;
+  }
+}
+@keyframes sheet-undim {
+  to {
+    background-color: transparent;
+  }
+}
+@keyframes sheet-in {
+  from {
+    translate: 0 100cqh;
+  }
+}
+@keyframes sheet-out {
+  to {
+    translate: 0 100cqh;
+  }
+}
