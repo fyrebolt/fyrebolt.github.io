@@ -277,14 +277,3 @@
     bottom: 22px;
   }
 }
-
-:root[data-motion='reduced'] .rt-clap:first-child,
-:root[data-motion='reduced'] .rt-rec i {
-  animation: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .rt-clap:first-child,
-  .rt-rec i {
-    animation: none;
-  }
-}

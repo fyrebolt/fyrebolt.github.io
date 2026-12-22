@@ -46,6 +46,7 @@
   --color-bg-plain: #ffffff;
   --color-bg-surface: #ffffff;
   --color-bg-elevated: #ffffff;
+  --color-segment: #ffffff;
 
   /* Fills, for things that sit on any of those. */
   --color-fill: rgba(118, 118, 128, 0.12);
@@ -118,6 +119,7 @@
   --color-bg-plain: #000000;
   --color-bg-surface: #1c1c1e;
   --color-bg-elevated: #2c2c2e;
+  --color-segment: #636366;
 
   --color-fill: rgba(118, 118, 128, 0.26);
   --color-fill-strong: rgba(118, 118, 128, 0.4);
@@ -288,6 +290,61 @@ body {
   background: var(--color-accent-soft);
 }
 
+/* ===== Groups of rows ===== */
+.ios-group + .ios-group {
+  margin-top: 26px;
+}
+.ios-group > header {
+  min-height: 20px;
+  margin: 0 16px 7px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ios-group > header h2 {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.ios-group > .ios-card {
+  padding: 16px;
+}
+.ios-group > .ios-card[data-flush] {
+  padding: 0;
+  overflow: hidden;
+}
+.ios-group-note {
+  margin: 7px 16px 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.ios-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  padding: 10px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+/* The line between two rows starts where the text does; a row with a picture
+   says how far in that is. */
+.ios-row + .ios-row::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto var(--row-inset, 16px);
+  border-top: 1px solid var(--color-hairline);
+}
+:is(a, button).ios-row:hover {
+  background: var(--color-glass-hover);
+}
+:is(a, button).ios-row:active {
+  background: var(--color-fill-strong);
+}
+
 /* Text / number inputs */
 .ios-input {
   width: 100%;
@@ -306,6 +363,71 @@ body {
 }
 .ios-input:focus {
   box-shadow: 0 0 0 3px var(--color-focus);
+}
+
+/* Search: a capsule with a glass in it. */
+.ios-search {
+  min-width: 0;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--color-fill);
+  color: var(--color-text-muted);
+  cursor: text;
+}
+.ios-search:focus-within {
+  box-shadow: 0 0 0 2px var(--color-focus);
+}
+.ios-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--color-text-primary);
+  font-size: 16px;
+}
+.ios-search input::placeholder {
+  color: var(--color-text-muted);
+}
+.ios-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.ios-search button {
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-text-faint);
+  color: var(--color-bg-surface);
+  cursor: pointer;
+}
+
+/* A file is over the window: anywhere will do. */
+.ios-drop {
+  position: fixed;
+  z-index: 45;
+  inset: calc(var(--status) + 6px) 14px 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  border: 3px solid var(--color-accent);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-bar));
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  color: var(--color-accent);
+  font-size: 22px;
+  font-weight: 600;
+  pointer-events: none;
+  animation: fade-in 0.15s ease both;
 }
 
 /* Range slider: a thin track, filled up to a white thumb. */
@@ -422,7 +544,7 @@ body {
 }
 .ios-segmented button[aria-pressed='true'],
 .ios-segmented button[aria-selected='true'] {
-  background: var(--color-bg-elevated);
+  background: var(--color-segment);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.05);
   font-weight: 600;
 }
