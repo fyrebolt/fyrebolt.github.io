@@ -7,6 +7,7 @@ import { createDramaticWord, elementEnd } from '../dramatic/types';
 import type { DramaticWord, WordMode } from '../dramatic/types';
 import { transcodeToMp4, ensureFFmpeg } from '../ffmpeg';
 import type { FillMode, RatioKey } from '../types';
+import { useQuiet } from '../useQuiet';
 
 type MediaKind = 'video' | 'image' | null;
 type ExportStage = 'idle' | 'recording' | 'preparing' | 'encoding' | 'done' | 'error';
@@ -246,6 +247,7 @@ export default function DramaticWordingTool() {
   }, []);
 
   const busy = stage === 'recording' || stage === 'preparing' || stage === 'encoding';
+  useQuiet(playerRef, busy);
 
   const doExport = useCallback(async () => {
     const player = playerRef.current;
@@ -348,7 +350,7 @@ export default function DramaticWordingTool() {
 
           <div className="flex flex-wrap items-center gap-2 mt-3">
             <button onClick={play} disabled={!mediaKind || busy} className="px-4 py-2 rounded-md bg-[var(--color-bg-elevated)] hover:bg-[var(--color-bg-surface)] disabled:opacity-40 text-sm font-medium">
-              ▶ Play preview
+              Play preview
             </button>
             <button onClick={() => addWord('normal')} disabled={!mediaKind || busy} className="px-4 py-2 rounded-md bg-[var(--color-bg-elevated)] hover:bg-[var(--color-bg-surface)] disabled:opacity-40 text-sm font-medium">
               + Word
@@ -364,7 +366,7 @@ export default function DramaticWordingTool() {
             </button>
             {downloadUrl && (
               <a href={downloadUrl} download={downloadName} className="px-4 py-2 rounded-md border border-[var(--color-primary-green)] text-[var(--color-primary-green)] text-sm font-medium">
-                ↓ Save {downloadName.endsWith('.mp4') ? 'MP4' : 'WebM'}
+                Save {downloadName.endsWith('.mp4') ? 'MP4' : 'WebM'}
               </a>
             )}
           </div>
