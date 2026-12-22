@@ -1170,6 +1170,10 @@
   background: var(--color-accent);
   transition: width 0.25s linear;
 }
+/* This one moves on every frame anyway, and would never catch up with itself. */
+.cam-progress[data-live] > i {
+  transition: none;
+}
 .cam-progress[data-waiting] > i {
   animation: cam-wait 1.1s ease-in-out infinite alternate;
 }

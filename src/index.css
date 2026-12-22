@@ -219,14 +219,6 @@ body {
 
 /* ===== Shared surfaces ===== */
 
-/* A bar, dock or sheet with whatever is behind it showing through. */
-.ios-glass {
-  background: var(--color-glass-bg);
-  backdrop-filter: saturate(180%) blur(24px);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
-  box-shadow: var(--shadow-2);
-}
-
 /* A group on the page. Cards are used two ways: wrapped in <Squircle>, which
    clips a continuous corner and drops this radius, and on a bare element that
    can't be wrapped (a <form>, an <a> row), for which this is the fallback. */

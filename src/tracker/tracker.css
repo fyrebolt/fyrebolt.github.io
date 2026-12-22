@@ -4,9 +4,6 @@
    `--tk-line`, the colour of its chart. */
 
 /* ===== Chart ===== */
-.tk-chart {
-  padding: 18px 18px 12px !important;
-}
 .tk-head {
   display: flex;
   align-items: flex-start;

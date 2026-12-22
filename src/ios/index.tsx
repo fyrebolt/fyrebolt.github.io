@@ -179,25 +179,6 @@ export function Segmented<T extends string>({
   );
 }
 
-/** Frosted-glass squircle surface for bars, docks and panels. */
-export function GlassPanel({
-  radius = 26,
-  className = '',
-  style,
-  children,
-}: {
-  radius?: number;
-  className?: string;
-  style?: CSSProperties;
-  children?: ReactNode;
-}) {
-  return (
-    <Squircle radius={radius} className={`ios-glass ${className}`} style={style}>
-      {children}
-    </Squircle>
-  );
-}
-
 /** Solid elevated squircle card. */
 export function Card({
   radius = 24,

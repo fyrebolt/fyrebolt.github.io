@@ -61,7 +61,11 @@ export default function ExportCard({
         {title}
         {stage !== 'preparing' && <output>{pct}%</output>}
       </h2>
-      <div className="cam-progress" data-waiting={stage === 'preparing' || undefined}>
+      <div
+        className="cam-progress"
+        data-live={stage === 'recording' || undefined}
+        data-waiting={stage === 'preparing' || undefined}
+      >
         <i style={{ width: `${stage === 'preparing' ? 100 : pct}%` }} />
       </div>
       <p>{note}</p>
