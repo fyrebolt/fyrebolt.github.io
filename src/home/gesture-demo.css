@@ -144,12 +144,11 @@
 @keyframes demo-home-finger {
   0% {
     opacity: 0;
-    scale: 1.5;
+    transform: scale(1.5);
   }
   12%,
   22% {
     opacity: 1;
-    scale: 1;
     transform: none;
     animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1);
   }
@@ -199,26 +198,23 @@
 @keyframes demo-switch-finger {
   0% {
     opacity: 0;
-    scale: 1.5;
+    transform: scale(1.5);
   }
   10%,
   20% {
     opacity: 1;
-    scale: 1;
     transform: none;
     animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
   }
   42%,
   70% {
     opacity: 1;
-    scale: 1;
     transform: translateY(-190%);
   }
   80%,
   100% {
     opacity: 0;
-    scale: 1.4;
-    transform: translateY(-190%);
+    transform: translateY(-190%) scale(1.4);
   }
 }
 @keyframes demo-slide-card {
@@ -256,13 +252,11 @@
 @keyframes demo-slide-finger {
   0% {
     opacity: 0;
-    scale: 1.5;
-    transform: translateX(-120%);
+    transform: translateX(-120%) scale(1.5);
   }
   10%,
   20% {
     opacity: 1;
-    scale: 1;
     transform: translateX(-120%);
     animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1);
   }
@@ -279,12 +273,11 @@
 @keyframes demo-down-finger {
   0% {
     opacity: 0;
-    scale: 1.5;
+    transform: scale(1.5);
   }
   10%,
   20% {
     opacity: 1;
-    scale: 1;
     transform: none;
     animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1);
   }
@@ -337,12 +330,11 @@
 @keyframes demo-dock-finger {
   0% {
     opacity: 0;
-    scale: 1.5;
+    transform: scale(1.5);
   }
   12%,
   22% {
     opacity: 1;
-    scale: 1;
     transform: none;
     animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1);
   }

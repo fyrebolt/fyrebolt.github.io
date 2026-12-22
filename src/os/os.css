@@ -292,7 +292,7 @@ body {
   left: 50%;
   bottom: calc(max(24px, 26 * var(--u)) + var(--safe-b));
   z-index: 109;
-  translate: -50% 0;
+  translate: -50% 10px;
   padding: 0.5em 1em;
   border-radius: 99px;
   background: rgba(28, 30, 38, 0.72);
@@ -305,16 +305,15 @@ body {
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  transform: translateY(10px);
   transition:
     opacity 0.25s ease,
-    transform 0.4s var(--ease-spring),
+    translate 0.4s var(--ease-spring),
     visibility 0s 0.25s;
 }
 .home-hint[data-on] {
   opacity: 1;
   visibility: visible;
-  transform: none;
+  translate: -50% 0;
   transition-delay: 0s;
 }
 /* The line hops, to show which way. */

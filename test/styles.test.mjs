@@ -17,3 +17,19 @@ test('nothing asks for backdrop blur by its old name', () => {
     assert.ok(!css.includes('-webkit-backdrop-filter'), `${file}: write only backdrop-filter`);
   }
 });
+
+test('no rule has both transform and one of the properties that go with it', () => {
+  // To a browser they add up. To the minifier, transform is a shorthand for all of
+  // them: it throws away any that came before it and folds in any that come after.
+  // Something centred with translate: -50% that also slid in with a transform was
+  // centred on the dev server and half its own width out on the real site.
+  for (const file of sheets) {
+    const css = readFileSync(src + file, 'utf8').replace(/\/\*.*?\*\//gs, '');
+    for (const [, block] of css.matchAll(/\{([^{}]*)\}/g)) {
+      const props = block.split(';').map((line) => line.split(':')[0].trim());
+      if (!props.includes('transform')) continue;
+      const beside = props.filter((prop) => ['translate', 'rotate', 'scale'].includes(prop));
+      assert.deepEqual(beside, [], `${file}: beside transform in {${block}}`);
+    }
+  }
+});
