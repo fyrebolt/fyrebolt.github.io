@@ -20,6 +20,7 @@ import HomeIndicator from './HomeIndicator';
 import { useOS, useSettings } from './hooks';
 import { followAppLink } from './links';
 import { onNavigate, startRouter } from './router';
+import Search from './Search';
 import { stage } from './stage';
 import StatusBar from './StatusBar';
 import Switcher from './Switcher';
@@ -144,6 +145,7 @@ export default function OS() {
           <div ref={dock} className="dock" inert={(view === 'app' && !dockUp) || panel !== null}>
             <Dock compact={compact} onLibrary={openLibrary} />
           </div>
+          <Search compact={compact} />
           <ControlCenter />
           <StatusBar />
           {status === 0 && <button className="corner" aria-label="Control Center" {...corner} />}

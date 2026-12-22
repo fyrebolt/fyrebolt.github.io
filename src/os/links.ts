@@ -23,6 +23,19 @@ export function isPlainClick(e: Click): boolean {
 }
 
 /**
+ * After a drag with a mouse, the pointer is usually still over whatever it began
+ * on, and letting go there counts as a click. It wasn't meant as one.
+ */
+export function swallowClick() {
+  const swallow = (e: MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  window.addEventListener('click', swallow, { capture: true, once: true });
+  window.setTimeout(() => window.removeEventListener('click', swallow, true), 60);
+}
+
+/**
  * Handles a click anywhere on the iPad that turns out to be on a link to one of
  * its own apps. Apps can therefore link to each other with an ordinary
  * `<a href="/printer/">` and need to know nothing about windows: the other app

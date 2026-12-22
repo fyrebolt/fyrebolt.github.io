@@ -11,6 +11,8 @@
   scroll-snap-type: x mandatory;
   overscroll-behavior: none;
   scrollbar-width: none;
+  /* Up and down are ours: down is Search. */
+  touch-action: pan-x;
 }
 .pager::-webkit-scrollbar {
   display: none;
@@ -203,6 +205,51 @@
 }
 .screen[data-compact] .dots {
   bottom: calc(108 * var(--u));
+  align-items: center;
+  min-width: 84px;
+  height: 30px;
+  justify-content: center;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(20px) saturate(1.3);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+}
+.dots-search {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 0;
+  padding: 0;
+  border-radius: inherit;
+  background: none;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 560;
+  outline: none;
+  transition: opacity 0.25s ease, visibility 0s;
+}
+.dots-search .glyph-search {
+  width: 11px;
+  height: 11px;
+}
+.dots-search:focus-visible {
+  box-shadow: 0 0 0 3px var(--color-focus);
+}
+.dots[data-paging] .dots-search {
+  opacity: 0;
+  visibility: hidden;
+  transition-delay: 0s, 0.25s;
+}
+.dots-search ~ .dot {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+.dots[data-paging] .dot {
+  opacity: 1;
 }
 
 /* ===== App Library ===== */
@@ -215,6 +262,7 @@
   align-items: center;
   overflow-y: auto;
   scrollbar-width: none;
+  touch-action: pan-x pan-y;
 }
 .library-search {
   flex: none;
