@@ -177,14 +177,6 @@
   font-size: 13px;
   line-height: 1.35;
 }
-.project-icon {
-  display: grid;
-  place-items: center;
-  color: #fff;
-}
-.row-icon .project-icon {
-  font-size: 31px;
-}
 
 /* ===== Product page ===== */
 .product-head {
@@ -196,9 +188,6 @@
   flex: none;
   width: 124px;
   height: 124px;
-}
-.product-icon .project-icon {
-  font-size: 64px;
 }
 .product-head h1 {
   font-size: 28px;
@@ -334,9 +323,6 @@
   .product-icon {
     width: 104px;
     height: 104px;
-  }
-  .product-icon .project-icon {
-    font-size: 54px;
   }
   .product-head h1 {
     font-size: 22px;

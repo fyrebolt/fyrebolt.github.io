@@ -1,0 +1,11 @@
+.art.project-icon {
+  display: grid;
+  place-items: center;
+  container-type: inline-size;
+  color: #fff;
+}
+.project-icon > span {
+  display: grid;
+  font-size: 52cqw;
+  line-height: 1;
+}
