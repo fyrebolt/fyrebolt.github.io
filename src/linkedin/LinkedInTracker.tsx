@@ -3,6 +3,7 @@ import AppShell from '../ios/AppShell';
 import { Button, Group, Segmented } from '../ios';
 import Glyph from '../ios/Glyph';
 import Push from '../ios/Push';
+import Spinner from '../ios/Spinner';
 import { useFileDrop } from '../ios/useFileDrop';
 import { useAppPage } from '../os/hooks';
 import { Age, ImportNote, type ImportState } from '../tracker/Data';
@@ -159,18 +160,23 @@ export default function LinkedInTracker() {
           right={
             data && (
               <a
-                className="ios-btn ios-btn-ghost"
+                className="ios-btn ios-btn-ghost nav-away"
                 href={`https://www.linkedin.com/in/${data.profile}`}
                 target="_blank"
                 rel="noopener noreferrer"
+                aria-label={`${data.name ?? data.profile} on LinkedIn`}
               >
-                {data.name ?? `/in/${data.profile}`}
+                <span>{data.name ?? `/in/${data.profile}`}</span>
                 <Glyph name="external-link" size={15} weight={2.2} />
               </a>
             )
           }
         >
-          {status === 'loading' && <p className="tk-none">Loading your network history…</p>}
+          {status === 'loading' && (
+            <p className="tk-none">
+              <Spinner label="Loading the network history" />
+            </p>
+          )}
           {status === 'error' && (
             <p className="tk-none">Couldn’t load the network history. Try again later.</p>
           )}

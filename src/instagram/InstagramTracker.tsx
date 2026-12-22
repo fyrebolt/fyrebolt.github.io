@@ -3,6 +3,7 @@ import AppShell from '../ios/AppShell';
 import { Button, Group, Segmented } from '../ios';
 import Glyph from '../ios/Glyph';
 import Push from '../ios/Push';
+import Spinner from '../ios/Spinner';
 import { useFileDrop } from '../ios/useFileDrop';
 import { useAppPage } from '../os/hooks';
 import { Age, ImportNote, type ImportState } from '../tracker/Data';
@@ -163,18 +164,23 @@ export default function InstagramTracker() {
           right={
             data && (
               <a
-                className="ios-btn ios-btn-ghost"
+                className="ios-btn ios-btn-ghost nav-away"
                 href={`https://instagram.com/${data.account}`}
                 target="_blank"
                 rel="noopener noreferrer"
+                aria-label={`@${data.account} on Instagram`}
               >
-                @{data.account}
+                <span>@{data.account}</span>
                 <Glyph name="external-link" size={15} weight={2.2} />
               </a>
             )
           }
         >
-          {status === 'loading' && <p className="tk-none">Loading follower history…</p>}
+          {status === 'loading' && (
+            <p className="tk-none">
+              <Spinner label="Loading the follower history" />
+            </p>
+          )}
           {status === 'error' && (
             <p className="tk-none">Couldn’t load the follower history. Try again later.</p>
           )}
@@ -330,7 +336,7 @@ function History({
   return (
     <Group
       className="tk-history"
-      note="Drag across the chart to zoom in. Click it to see who came and went that day."
+      note="Drag across the chart to zoom in, or pick a day to see who came and went."
     >
       <div className="tk-head">
         <div className="tk-figure">

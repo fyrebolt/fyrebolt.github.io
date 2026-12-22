@@ -1,0 +1,23 @@
+/* iOS's activity indicator: it doesn't turn, it ticks round a spoke at a time.
+   Nor is it there at once, or whatever is quick would only make it flicker. */
+.spinner {
+  display: inline-grid;
+  color: var(--color-text-muted);
+  animation: fade-in 0.3s ease 0.6s both;
+}
+.spinner svg {
+  stroke: currentColor;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  animation: spinner 0.9s steps(8) infinite;
+}
+/* It goes on ticking with less motion asked for. Stopped, it says the wrong thing. */
+:root .spinner svg {
+  animation-duration: 0.9s !important;
+  animation-iteration-count: infinite !important;
+}
+@keyframes spinner {
+  to {
+    rotate: 360deg;
+  }
+}
