@@ -61,7 +61,8 @@ function stubCanvas() {
     width: 960,
     height: 600,
     style: {},
-    getBoundingClientRect: () => ({ width: 960, height: 600, left: 0, top: 0 }),
+    clientWidth: 960,
+    clientHeight: 600,
     requestPointerLock: () => undefined,
     ...listeners(),
   };

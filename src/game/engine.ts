@@ -11,6 +11,7 @@ import { sfx } from './sfx';
 import { draw, type View } from './render';
 import { WARP_BY_ID, eligibleWarps, transformDelta, type WarpDef, type WarpId } from './warps';
 import { LESSONS } from './tutorial';
+import { reducedMotion } from '../os/settings';
 import { HUNTER_GRACE } from './types';
 import type { GameState, HudSnapshot, Hunter, Orb, Vec } from './types';
 
@@ -51,6 +52,9 @@ const WELL_CAP = 0.75;
  */
 const LESSON_TOP = 0.55;
 
+/** And nothing worth reaching appears above this one: that is where the score is. */
+const SPAWN_TOP = 0.14;
+
 const BEST_KEY = 'drift.best.v1';
 
 export interface GameEvent {
@@ -77,6 +81,8 @@ export interface GameHandle {
   pause(): void;
   /** Resume a paused run, re-acquiring pointer lock. */
   resume(): void;
+  /** Whether the game is in front. When it isn't, it pauses and stops drawing. */
+  setActive(on: boolean): void;
   destroy(): void;
   state(): GameState;
 }
@@ -92,8 +98,7 @@ export function createGame(canvas: HTMLCanvasElement, opts: GameOptions): GameHa
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('2D canvas is unavailable');
 
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const view: View = { w: 1, h: 1, dpr: 1, aspect: 1.6, reduceMotion };
+  const view: View = { w: 1, h: 1, dpr: 1, aspect: 1.6, reduceMotion: reducedMotion() };
 
   const st = freshState(loadBest());
   let raf = 0;
@@ -109,17 +114,23 @@ export function createGame(canvas: HTMLCanvasElement, opts: GameOptions): GameHa
   // --- Sizing ---------------------------------------------------------------
 
   const resize = () => {
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
+    // The size it is laid out at, not the size it appears: the window it is in
+    // spends its first moments growing out of an icon.
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!w || !h) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    view.w = rect.width;
-    view.h = rect.height;
+    view.w = w;
+    view.h = h;
     view.dpr = dpr;
-    view.aspect = rect.width / rect.height;
+    view.aspect = w / h;
     st.aspect = view.aspect;
-    canvas.width = Math.round(rect.width * dpr);
-    canvas.height = Math.round(rect.height * dpr);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
     clampPlayer();
+    // Resizing a canvas wipes it, and nothing else will paint it if the loop is
+    // asleep.
+    draw(ctx, st, view);
   };
   const ro = new ResizeObserver(resize);
   ro.observe(canvas);
@@ -223,7 +234,7 @@ export function createGame(canvas: HTMLCanvasElement, opts: GameOptions): GameHa
     }
     burst(st.player.p, 46, '#ffffff', 1.1);
     ring(st.player.p, 1.4, '#ff453a', 0.9, 0.012);
-    st.shake = reduceMotion ? 0 : 0.045;
+    st.shake = view.reduceMotion ? 0 : 0.045;
     st.flash = 1;
     st.flashColor = '255,69,58';
     pointer.release();
@@ -321,7 +332,7 @@ export function createGame(canvas: HTMLCanvasElement, opts: GameOptions): GameHa
     for (let i = 0; i < 30; i++) {
       const p = {
         x: m + Math.random() * (st.aspect - 2 * m),
-        y: m + Math.random() * (maxY - 2 * m),
+        y: SPAWN_TOP + Math.random() * (maxY - m - SPAWN_TOP),
       };
       let score = dist(p, st.player.p) - fromPlayer;
       for (const h of st.hunters) score = Math.min(score, dist(p, h.p) - fromHunters);
@@ -409,7 +420,7 @@ export function createGame(canvas: HTMLCanvasElement, opts: GameOptions): GameHa
     ring({ x: st.aspect / 2, y: 0.5 }, 1.5, def.color, 0.75, 0.01);
     st.flash = 0.7;
     st.flashColor = hexToRgb(def.color);
-    st.shake = reduceMotion ? 0 : 0.012;
+    st.shake = view.reduceMotion ? 0 : 0.012;
     sfx.warp();
     opts.onEvent({ kind: 'warp', warp: def });
   }
@@ -575,7 +586,7 @@ export function createGame(canvas: HTMLCanvasElement, opts: GameOptions): GameHa
     if (!st.tutorial) st.shields--;
     st.player.invuln = 1.5;
     st.combo = 0;
-    st.shake = reduceMotion ? 0 : 0.032;
+    st.shake = view.reduceMotion ? 0 : 0.032;
     st.flash = 1;
     st.flashColor = '255,69,58';
     burst(st.player.p, 26, '#ff6b6b', 0.85);
@@ -737,9 +748,13 @@ export function createGame(canvas: HTMLCanvasElement, opts: GameOptions): GameHa
       update(dt);
       pushHud();
     } else if (st.phase === 'menu') {
-      // Idle attract mode: keep the ambience alive behind the title card.
+      // Idle attract mode: the floor wanders behind the title, which it does by
+      // following a cursor nobody can see.
       st.t += dt;
-      st.spinAngle += dt * 0.62;
+      if (!view.reduceMotion) {
+        st.player.p.x = st.aspect / 2 + Math.cos(st.t * 0.21) * 0.34;
+        st.player.p.y = 0.5 + Math.sin(st.t * 0.29) * 0.26;
+      }
     }
 
     opts.onTick(st.timeLeft / TIME_CAP);
@@ -752,6 +767,20 @@ export function createGame(canvas: HTMLCanvasElement, opts: GameOptions): GameHa
   };
   document.addEventListener('visibilitychange', onVisibility);
 
+  let awake = true;
+  function setActive(on: boolean) {
+    if (on === awake) return;
+    awake = on;
+    if (on) {
+      view.reduceMotion = reducedMotion();
+      prev = performance.now();
+      raf = requestAnimationFrame(frame);
+    } else {
+      pause();
+      cancelAnimationFrame(raf);
+    }
+  }
+
   pushHud(true);
 
   return {
@@ -763,6 +792,7 @@ export function createGame(canvas: HTMLCanvasElement, opts: GameOptions): GameHa
     toMenu,
     pause,
     resume,
+    setActive,
     state: () => st,
     destroy() {
       cancelAnimationFrame(raf);
