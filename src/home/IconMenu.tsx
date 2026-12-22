@@ -106,6 +106,7 @@ export default function IconMenu({
 function useSlide(menu: HTMLElement | null, finger?: number) {
   useEffect(() => {
     if (!menu || finger === undefined) return;
+    let at: [number, number] | null = null;
     let over: HTMLElement | null = null;
     const point = (item: HTMLElement | null) => {
       if (item === over) return;
@@ -113,27 +114,36 @@ function useSlide(menu: HTMLElement | null, finger?: number) {
       item?.setAttribute('data-over', '');
       over = item;
     };
+    // Also when it hasn't moved: the menu may still be growing under it.
+    const look = () => {
+      if (!at) return;
+      const item = document
+        .elementFromPoint(...at)
+        ?.closest<HTMLElement>('.menu-item:not(:disabled)');
+      point(item && menu.contains(item) ? item : null);
+    };
     const onMove = (e: PointerEvent) => {
       if (e.pointerId !== finger) return;
       e.stopPropagation();
-      const item = document
-        .elementFromPoint(e.clientX, e.clientY)
-        ?.closest<HTMLElement>('.menu-item:not(:disabled)');
-      point(item && menu.contains(item) ? item : null);
+      at = [e.clientX, e.clientY];
+      look();
     };
     const onEnd = (e: PointerEvent) => {
       if (e.pointerId !== finger) return;
       e.stopPropagation();
       stop();
+      look();
       const chosen = over;
       point(null);
       if (e.type === 'pointerup') chosen?.click();
     };
     const stop = () => {
+      menu.removeEventListener('animationend', look);
       window.removeEventListener('pointermove', onMove, true);
       window.removeEventListener('pointerup', onEnd, true);
       window.removeEventListener('pointercancel', onEnd, true);
     };
+    menu.addEventListener('animationend', look);
     window.addEventListener('pointermove', onMove, true);
     window.addEventListener('pointerup', onEnd, true);
     window.addEventListener('pointercancel', onEnd, true);

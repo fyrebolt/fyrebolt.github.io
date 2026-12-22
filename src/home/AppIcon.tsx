@@ -42,6 +42,17 @@ export default function AppIcon({
   };
   useEffect(() => release, []);
 
+  // With the menu up, that finger is on its way to something in it. Left to itself, the
+  // browser takes one going sideways for a swipe to the next page, and keeps it.
+  useEffect(() => {
+    const el = link.current;
+    const keep = (e: TouchEvent) => {
+      if (spent.current && e.cancelable) e.preventDefault();
+    };
+    el?.addEventListener('touchmove', keep, { passive: false });
+    return () => el?.removeEventListener('touchmove', keep);
+  }, []);
+
   const hold = (byKeyboard = false) => {
     const finger = press.current?.id;
     release();
