@@ -1,103 +1,128 @@
-// Tests for src/home/before/layout.ts — how the home screen decides what fits.
+// Tests for src/home/layout.ts — how the Home Screen decides what goes where.
 //
 // The bug these exist to prevent is a specific one: the home screen used to lay
-// out every app in one column-pair and let the result run off the bottom of the
-// iPad, taking the dock with it. Nothing scrolled, so the dock's apps were
-// simply unreachable on a short window. The fix is that the grid is now sized
-// from the space it has, and the overflow goes sideways onto another page — so
-// what's worth asserting is that the capacity never claims more room than it
-// was given, and that paging conserves every app exactly once.
+// out every app in one block and let the result run off the bottom of the iPad,
+// taking the Dock with it. Nothing scrolled, so those apps were simply
+// unreachable on a short window. So what's worth asserting is that the grid
+// never claims more room than the display has, on any display, and that flowing
+// things into pages keeps every one of them exactly once.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  capacityFor,
-  cellHeight,
-  cellWidth,
-  paginate,
-  COL_GAP,
-  ROW_GAP,
-} from '../src/home/before/layout.ts';
+import { deviceMetrics } from '../src/os/layout.ts';
+import { flow, homeGrid, PAGE_BREAK } from '../src/home/layout.ts';
 
-/** The space a cols x rows grid of `tile`-sized icons actually occupies. */
-function used({ cols, rows, tile }) {
-  return {
-    width: cols * cellWidth(tile) + (cols - 1) * COL_GAP,
-    height: rows * cellHeight(tile) + (rows - 1) * ROW_GAP,
-  };
-}
-
-// A spread of boxes: a roomy desktop frame, the portrait iPad at a laptop
-// height, a phone, and two deliberately mean ones.
-const BOXES = [
-  [800, 700],
-  [420, 380],
-  [335, 535],
-  [176, 125],
-  [90, 80],
+// Browser windows: desktops, a laptop, iPads both ways up, phones, and a few
+// deliberately mean ones.
+const WINDOWS = [
+  [2560, 1440],
+  [1920, 1080],
+  [1440, 900],
+  [1280, 720],
+  [1180, 820],
+  [820, 1180],
+  [1024, 600],
+  [600, 900],
+  [430, 932],
+  [393, 660],
+  [360, 560],
+  [320, 480],
+  [844, 390],
+  [667, 330],
 ];
 
-test('a page never asks for more room than it was given', () => {
-  for (const [w, h] of BOXES) {
-    const cap = capacityFor(w, h);
-    const box = used(cap);
+const gridFor = (w, h, bleed = false) => {
+  const m = deviceMetrics(w, h, { bleed });
+  const status = m.compact ? 0 : 32 * m.u;
+  return { m, g: homeGrid({ width: m.width, height: m.height, u: m.u, compact: m.compact, status }) };
+};
+
+const eachWindow = (fn) => {
+  for (const [w, h] of WINDOWS) {
+    for (const bleed of [false, true]) fn(gridFor(w, h, bleed), `${w}x${h}${bleed ? ' bleed' : ''}`);
+  }
+};
+
+test('the grid stays on the display, clear of the Dock', () => {
+  eachWindow(({ m, g }, name) => {
+    assert.ok(g.left >= 0 && g.top >= 0, `${name}: starts off-screen`);
     assert.ok(
-      box.width <= w || cap.cols === 1,
-      `${w}x${h}: grid is ${box.width}px wide in a ${w}px box`,
+      g.left + g.cols * g.pitchX <= m.width + 0.5,
+      `${name}: ${g.cols} columns are wider than ${m.width}px`,
     );
+    const bottom = g.top + g.rows * g.pitchY;
+    const dock = m.compact ? 96 * m.u : 114 * m.u;
     assert.ok(
-      box.height <= h || cap.rows === 1,
-      `${w}x${h}: grid is ${box.height}px tall in a ${h}px box`,
+      g.rows === 1 || bottom <= m.height - dock + 0.5,
+      `${name}: the grid ends at ${bottom.toFixed(0)}, under the Dock`,
     );
+  });
+});
+
+test('icons fit in their cells with room for a label', () => {
+  eachWindow(({ g }, name) => {
+    assert.ok(g.icon < g.pitchX, `${name}: icons touch sideways`);
+    if (g.rows > 1) assert.ok(g.icon * 1.2 < g.pitchY, `${name}: no room for labels`);
+  });
+});
+
+test('widgets are never inside out', () => {
+  eachWindow(({ g }, name) => {
+    assert.ok(g.pitchX * 2 - g.insetX > 0 && g.pitchY * 2 - g.insetY > 0, name);
+  });
+});
+
+test('an iPad is six by four, or four by six on its side', () => {
+  const wide = gridFor(1440, 900).g;
+  assert.deepEqual([wide.cols, wide.rows], [6, 4]);
+  const tall = gridFor(900, 1300).g;
+  assert.deepEqual([tall.cols, tall.rows], [4, 6]);
+});
+
+const one = () => ({ w: 1, h: 1 });
+
+test('flowing keeps every item, once, in order', () => {
+  const items = Array.from({ length: 31 }, (_, i) => i);
+  for (const [cols, rows] of [[6, 4], [4, 6], [4, 5], [2, 1], [1, 1]]) {
+    const pages = flow(items, one, cols, rows);
+    assert.deepEqual(pages.flat().map((p) => p.item), items, `${cols}x${rows}`);
+    assert.equal(pages.length, Math.ceil(items.length / (cols * rows)));
   }
 });
 
-test('every box holds at least one icon, so no page is empty', () => {
-  for (const [w, h] of BOXES) {
-    const cap = capacityFor(w, h);
-    assert.ok(cap.cols >= 1 && cap.rows >= 1, `${w}x${h} produced ${cap.cols}x${cap.rows}`);
-    assert.ok(cap.tile > 0);
+test('nothing overlaps and nothing hangs off the page', () => {
+  const items = [
+    { w: 2, h: 1 }, one(), one(), { w: 2, h: 2 }, { w: 2, h: 1 }, { w: 2, h: 1 },
+    ...Array.from({ length: 9 }, one), { w: 4, h: 4 }, one(), { w: 9, h: 9 },
+  ];
+  for (const [cols, rows] of [[6, 4], [4, 6], [4, 3], [1, 1]]) {
+    const pages = flow(items, (s) => s, cols, rows);
+    assert.equal(pages.flat().length, items.length);
+    for (const page of pages) {
+      const seen = new Set();
+      for (const p of page) {
+        assert.ok(p.col + p.w <= cols && p.row + p.h <= rows, 'hangs off the page');
+        for (let y = 0; y < p.h; y++) {
+          for (let x = 0; x < p.w; x++) {
+            const cell = `${p.col + x},${p.row + y}`;
+            assert.ok(!seen.has(cell), `two things at ${cell}`);
+            seen.add(cell);
+          }
+        }
+      }
+    }
   }
 });
 
-test('a roomy frame keeps the full-size icons', () => {
-  assert.equal(capacityFor(800, 700).tile, 96);
+test('the first page of an iPad holds every widget and every app', () => {
+  const widgets = [{ w: 2, h: 1 }, one(), one(), { w: 2, h: 2 }, { w: 2, h: 1 }, { w: 2, h: 1 }];
+  const items = [...widgets, ...Array.from({ length: 9 }, one)];
+  assert.equal(flow(items, (s) => s, 6, 4).length, 1, 'landscape');
+  assert.equal(flow(items, (s) => s, 4, 6).length, 1, 'portrait');
 });
 
-test('a taller frame is never a smaller grid, once the icons stop resizing', () => {
-  // Capacity is allowed to jump around while the frame is small enough that
-  // the tile size is still changing — a bigger icon can mean fewer of them.
-  // Once the full-size tile has won, though, growing the window may only ever
-  // add rows.
-  let prev = 0;
-  for (let h = 340; h <= 1200; h += 20) {
-    const cap = capacityFor(600, h);
-    assert.equal(cap.tile, 96, `${h}px tall unexpectedly shrank the icons`);
-    const perPage = cap.cols * cap.rows;
-    assert.ok(perPage >= prev, `${h}px tall fits ${perPage}, but ${h - 20}px fit ${prev}`);
-    prev = perPage;
-  }
-});
-
-test('a cramped frame prefers more icons over bigger ones', () => {
-  // Wide enough for two small tiles side by side, but nowhere near two rows.
-  const cap = capacityFor(260, 130);
-  assert.equal(cap.rows, 1);
-  assert.equal(cap.cols, 2);
-  assert.ok(cap.tile < 96, `expected a shrunken tile, got ${cap.tile}`);
-});
-
-test('paging keeps every app, once, in order', () => {
-  const apps = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
-  for (const perPage of [1, 2, 3, 4, 6, 7, 9]) {
-    const pages = paginate(apps, perPage);
-    assert.deepEqual(pages.flat(), apps, `perPage=${perPage}`);
-    assert.equal(pages.length, Math.ceil(apps.length / perPage));
-    for (const page of pages) assert.ok(page.length <= perPage);
-  }
-});
-
-test('paging survives a nonsense page size', () => {
-  assert.deepEqual(paginate(['a', 'b'], 0), [['a'], ['b']]);
-  assert.deepEqual(paginate([], 4), [[]]);
+test('a page break starts a page, but never leaves an empty one', () => {
+  const pages = flow([PAGE_BREAK, 'a', 'b', PAGE_BREAK, PAGE_BREAK, 'c', PAGE_BREAK], one, 4, 4);
+  assert.deepEqual(pages.map((p) => p.map((x) => x.item)), [['a', 'b'], ['c']]);
+  assert.deepEqual(flow([], one, 4, 4), [[]]);
 });
