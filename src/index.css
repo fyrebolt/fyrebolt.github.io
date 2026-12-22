@@ -1,11 +1,25 @@
 @import "tailwindcss";
 
+/* ===== Type =====
+   San Francisco where it exists, which is every Apple device. Everywhere else
+   gets Inter — drawn to do the same job, optical sizes included — and since a
+   font is only fetched when it is used, an iPad never downloads it. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./ios/fonts/Inter-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 /* ===== Design System: iOS-inspired, light ===== */
 
 @theme {
   /* System font stack for the native feel */
-  --font-sans: -apple-system, BlinkMacSystemFont, ui-sans-serif, 'SF Pro Text',
-    'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial,
+    sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
 
   /* Accent (iOS system colors) */
