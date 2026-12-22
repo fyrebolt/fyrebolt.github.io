@@ -9,7 +9,7 @@
   font-size: clamp(44px, 10cqw, 96px);
 }
 /* The feed scrolls by behind the title; keep it well back. */
-.gs-scrim[data-menu] {
+.gs-scrim.feed-title {
   background: rgba(5, 7, 14, 0.62);
   backdrop-filter: blur(22px);
 }

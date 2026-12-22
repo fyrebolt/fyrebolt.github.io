@@ -131,6 +131,11 @@
   cursor: pointer;
   animation: gs-fade 0.25s ease both;
 }
+/* The game is under way already. */
+.gs-scrim[data-leaving] {
+  pointer-events: none;
+  animation: gs-gone 0.22s ease both;
+}
 .gs-panel {
   width: min(320px, 100%);
   padding: 26px 22px 22px;
@@ -297,6 +302,11 @@
 
 @keyframes gs-fade {
   from {
+    opacity: 0;
+  }
+}
+@keyframes gs-gone {
+  to {
     opacity: 0;
   }
 }

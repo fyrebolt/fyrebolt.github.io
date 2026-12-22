@@ -145,7 +145,7 @@
 
 /* ===== The slate ===== */
 /* Held up over the set, so the ground — where everything is — stays in view. */
-.gs-scrim[data-slate] {
+.gs-scrim.rt-waiting {
   padding-bottom: calc(30cqh + 16px);
   background: rgba(5, 7, 14, 0.28);
 }
@@ -249,7 +249,7 @@
   }
 }
 @container app (max-height: 640px) {
-  .gs-scrim[data-slate] {
+  .gs-scrim.rt-waiting {
     padding-bottom: 40px;
   }
 }
