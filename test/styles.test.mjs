@@ -33,3 +33,27 @@ test('no rule has both transform and one of the properties that go with it', () 
     }
   }
 });
+
+test('no two apps style the same class', () => {
+  // They are all on one page, along with the styles of every app that has been
+  // opened or fetched ahead. A wallpaper in Settings and the sheet in Printer were
+  // both .paper once, and the sheet came out see-through.
+  const shared = ['index.css', 'home', 'ios', 'os', 'tracker'];
+  const owner = new Map();
+  for (const file of sheets) {
+    const app = file.split(/[\\/]/)[0];
+    if (shared.includes(app)) continue;
+    const css = readFileSync(src + file, 'utf8').replace(/\/\*.*?\*\//gs, '');
+    for (const [, selectors] of css.matchAll(/([^{};]+)\{/g)) {
+      if (selectors.trim().startsWith('@')) continue;
+      for (const selector of selectors.split(/,(?![^(]*\))/)) {
+        const name = selector.match(/\.([\w-]+)/)?.[0];
+        // What the iPad itself is made of, narrowed down to something of the app's.
+        if (!name || /^\.(win|menu|gs|gs-scrim|ios-btn|ios-btn-primary|art)$/.test(name)) continue;
+        assert.equal(owner.get(name) ?? app, app, `${name} belongs to ${owner.get(name)}`);
+        owner.set(name, app);
+      }
+    }
+  }
+  assert.ok(owner.size > 200, 'found their classes');
+});

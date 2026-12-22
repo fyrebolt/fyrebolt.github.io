@@ -114,13 +114,13 @@ export default function Printer() {
             <div className="printer-paper-clip">
               <button
                 ref={paperRef}
-                className="paper"
+                className="printer-sheet"
                 aria-label="Read my résumé"
                 disabled={!printed}
                 style={reading ? { visibility: 'hidden' } : undefined}
                 onClick={() => setReading(true)}
               >
-                <canvas ref={canvasRef} className="paper-canvas" />
+                <canvas ref={canvasRef} className="printer-ink" />
               </button>
             </div>
 
