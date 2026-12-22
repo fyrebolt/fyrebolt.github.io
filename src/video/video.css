@@ -117,6 +117,7 @@
   background: none;
   color: inherit;
   font-size: 17px;
+  line-height: 22px;
   font-weight: 600;
   letter-spacing: -0.012em;
   cursor: pointer;
@@ -131,7 +132,7 @@
 .cam-title small {
   position: absolute;
   left: 100%;
-  margin-left: 2px;
+  margin-left: 8px;
   color: var(--color-text-muted);
   font-size: 12.5px;
   white-space: nowrap;

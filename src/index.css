@@ -595,6 +595,7 @@ body {
   color: var(--color-text-primary);
   font-family: var(--font-sans);
   font-size: 13.5px;
+  line-height: 18px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
