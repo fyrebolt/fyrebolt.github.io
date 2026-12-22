@@ -192,6 +192,9 @@ interface Pan {
   from: View;
   x0: number;
   y0: number;
+  /** Where it has got to. */
+  x: number;
+  y: number;
   moved: boolean;
 }
 
@@ -304,11 +307,11 @@ export class Stage {
   }
 
   setMetrics(metrics: DeviceMetrics) {
-    if (JSON.stringify(metrics) === JSON.stringify(this.metrics)) return;
+    const { pan, metrics: before } = this;
+    if (JSON.stringify(metrics) === JSON.stringify(before)) return;
     this.metrics = metrics;
     // A resize isn't a gesture: whatever was moving simply is where it was
     // going, at the new size.
-    this.pan = null;
     this.card = null;
     this.scroll.jump(0);
     const { view, front } = this.state;
@@ -322,6 +325,7 @@ export class Stage {
       }
     }
     this.finish();
+    if (pan) this.keepHold(pan, metrics.width / before.width, metrics.height / before.height);
   }
 
   private win(id: string): Win {
@@ -851,13 +855,15 @@ export class Stage {
   panStart(x: number, y: number, t: number) {
     this.tracker.reset();
     this.tracker.add(x, y, t);
-    this.pan = { from: this.state.view, x0: x, y0: y, moved: false };
+    this.pan = { from: this.state.view, x0: x, y0: y, x, y, moved: false };
   }
 
   panMove(x: number, y: number, t: number) {
     const pan = this.pan;
     if (!pan) return;
     y = this.onGlass(y);
+    pan.x = x;
+    pan.y = y;
     this.tracker.add(x, y, t);
     const dx = x - pan.x0;
     const up = pan.y0 - y;
@@ -869,6 +875,19 @@ export class Stage {
     if (pan.from === 'app') this.dragApp(dx, Math.max(0, up), pan);
     else if (pan.from === 'home') this.dragHome(Math.max(0, up));
     this.wake();
+  }
+
+  /** The screen has changed size around what is being dragged, which stays in the hand. */
+  private keepHold(pan: Pan, kx: number, ky: number) {
+    pan.x0 *= kx;
+    pan.y0 *= ky;
+    if (pan.moved) this.panMove(pan.x * kx, pan.y * ky, 0);
+    // It didn't travel there, so it has no speed and nothing to catch up with.
+    this.tracker.reset();
+    for (const win of this.wins.values()) win.arrive();
+    this.home.jump(this.home.target);
+    this.dock.jump(this.dock.target);
+    this.paint();
   }
 
   private dragApp(dx: number, up: number, pan: Pan) {
