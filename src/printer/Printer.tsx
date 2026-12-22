@@ -1,26 +1,33 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import AppShell from '../ios/AppShell';
 import { Button } from '../ios';
+import AppShell from '../ios/AppShell';
+import Glyph from '../ios/Glyph';
+import { useAppActive } from '../os/hooks';
+import { reducedMotion } from '../os/settings';
+import { drawPage } from './pdf';
+import Reader from './Reader';
 import './printer.css';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
 const PDF_URL = '/resume.pdf';
 
-// The paper never renders wider than --paper-w's ceiling in printer.css; render
-// the bitmap for that width at retina density so CSS only ever scales down.
-const MAX_PAPER_CSS_WIDTH = 330;
+/** The widest the sheet in the printer ever gets; see --paper-w in printer.css. */
+const MAX_PAPER_CSS_WIDTH = 380;
 
 type Status = 'loading' | 'ready' | 'error';
 
 export default function Printer() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const paperRef = useRef<HTMLDivElement>(null);
+  const paperRef = useRef<HTMLButtonElement>(null);
   const animRef = useRef<Animation | null>(null);
+  const [page, setPage] = useState<pdfjsLib.PDFPageProxy | null>(null);
   const [status, setStatus] = useState<Status>('loading');
-  const [ratio, setRatio] = useState<number | null>(null);
+  const [printed, setPrinted] = useState(false);
+  const [reading, setReading] = useState(false);
+  const active = useAppActive();
 
   /**
    * Run the "page rises out of the slot" animation from the top.
@@ -34,23 +41,22 @@ export default function Printer() {
   const print = useCallback(() => {
     const paper = paperRef.current;
     if (!paper) return;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setPrinted(false);
     animRef.current?.cancel();
-    animRef.current = paper.animate(
-      [
-        { transform: 'translate(-50%, 100%)', opacity: 0, offset: 0 },
-        { opacity: 1, offset: 0.34 },
-        { transform: 'translate(-50%, 0)', opacity: 1, offset: 1 },
-      ],
+    const anim = paper.animate(
+      [{ transform: 'translate(-50%, 101%)' }, { transform: 'translate(-50%, 0)' }],
       {
-        duration: reduced ? 1 : 1500,
-        easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)',
+        duration: reducedMotion() ? 1 : 1700,
+        easing: 'cubic-bezier(0.3, 0.1, 0.3, 1)',
         fill: 'both',
       },
     );
+    anim.onfinish = () => setPrinted(true);
+    animRef.current = anim;
   }, []);
 
   useEffect(() => () => animRef.current?.cancel(), []);
+  const whereIsThePage = useCallback(() => paperRef.current?.getBoundingClientRect(), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -61,33 +67,11 @@ export default function Printer() {
     (async () => {
       try {
         doc = await pdfjsLib.getDocument(PDF_URL).promise;
-        const page = await doc.getPage(1);
+        const first = await doc.getPage(1);
         // The cleanup may have already fired before `doc` existed to destroy.
         if (cancelled) return void doc.destroy();
-
-        const base = page.getViewport({ scale: 1 });
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const viewport = page.getViewport({ scale: (MAX_PAPER_CSS_WIDTH / base.width) * dpr });
-
-        // Render into a scratch canvas, not the mounted one: pdf.js refuses to
-        // run two renders against a single canvas, and StrictMode (plus HMR)
-        // runs this effect twice against the same mounted node. Blitting the
-        // finished bitmap also means a cancelled run never leaves a half-drawn
-        // page on screen.
-        const scratch = document.createElement('canvas');
-        scratch.width = Math.floor(viewport.width);
-        scratch.height = Math.floor(viewport.height);
-        const scratchCtx = scratch.getContext('2d');
-        if (!scratchCtx) throw new Error('no 2d context');
-        await page.render({ canvasContext: scratchCtx, viewport }).promise;
-        if (cancelled) return void doc.destroy();
-
-        canvas.width = scratch.width;
-        canvas.height = scratch.height;
-        canvas.getContext('2d')?.drawImage(scratch, 0, 0);
-
-        // Let the layout size the sheet from the PDF's own proportions.
-        setRatio(base.height / base.width);
+        if (!(await drawPage(first, canvas, MAX_PAPER_CSS_WIDTH, () => cancelled))) return;
+        setPage(first);
         setStatus('ready');
         print();
       } catch (e) {
@@ -102,54 +86,69 @@ export default function Printer() {
     };
   }, [print]);
 
+  // Let the layout size the sheet from the PDF's own proportions.
+  const size = page?.getViewport({ scale: 1 });
+  const ratio = size ? size.height / size.width : undefined;
+  const openPdf = (
+    <a className="ios-btn ios-btn-ghost" href={PDF_URL} target="_blank" rel="noopener noreferrer">
+      Open PDF
+    </a>
+  );
+
   return (
-    <AppShell
-      title="Printer"
-      maxWidth={720}
-      right={
-        <a
-          className="ios-btn ios-btn-ghost printer-open"
-          href={PDF_URL}
-          target="_blank"
-          rel="noopener noreferrer"
+    <>
+      <AppShell title="Printer" large={false} right={openPdf}>
+        <div
+          className="printer-stage"
+          style={ratio ? ({ '--paper-ratio': ratio } as CSSProperties) : undefined}
         >
-          Open PDF
-        </a>
-      }
-    >
-      <div
-        className="printer-stage"
-        style={ratio ? ({ '--paper-ratio': ratio } as React.CSSProperties) : undefined}
-      >
-        <div className="printer-scene">
-          {/* Clipped at the slot line so the sheet is genuinely hidden inside
-              the printer until it prints. */}
-          <div className="printer-paper-clip">
-            <div ref={paperRef} className="paper" aria-label="Résumé document">
-              <canvas ref={canvasRef} className="paper-canvas" />
+          <div className="printer-scene">
+            {/* Clipped at the slot line so the sheet is genuinely hidden inside
+                the printer until it prints. */}
+            <div className="printer-paper-clip">
+              <button
+                ref={paperRef}
+                className="paper"
+                aria-label="Read my résumé"
+                disabled={!printed}
+                style={reading ? { visibility: 'hidden' } : undefined}
+                onClick={() => setReading(true)}
+              >
+                <canvas ref={canvasRef} className="paper-canvas" />
+              </button>
+            </div>
+
+            {/* Stylised printer body — the page rises out of its slot. */}
+            <div className="printer-body" aria-hidden>
+              <div className="printer-slot" />
+              <span className="printer-led" data-busy={(status === 'ready' && !printed) || undefined} />
             </div>
           </div>
 
-          {/* Stylised printer body — the page rises out of its slot. */}
-          <div className="printer-body" aria-hidden>
-            <div className="printer-slot" />
-            <div className="printer-tray" />
-            <span className="printer-led" />
-          </div>
-        </div>
-
-        <div className="printer-controls">
-          <Button variant="secondary" onClick={print} disabled={status !== 'ready'}>
-            <span aria-hidden>↻</span> Print again
+          <p className="printer-caption" role="status">
+            {status === 'error'
+              ? 'Couldn’t load the résumé. Open the PDF directly instead.'
+              : status === 'loading' || !printed
+                ? 'Printing…'
+                : 'Tap the page to read it.'}
+          </p>
+          <Button onClick={print} disabled={status !== 'ready'}>
+            <Glyph name="rotate-cw" size={16} weight={2.4} />
+            Print Again
           </Button>
         </div>
+      </AppShell>
 
-        <p className="printer-caption" role={status === 'error' ? 'alert' : undefined}>
-          {status === 'error'
-            ? 'Couldn’t load the résumé — open the PDF directly instead.'
-            : 'My résumé, printed a page at a time. Grab the full PDF up top.'}
-        </p>
-      </div>
-    </AppShell>
+      {reading && page && (
+        <Reader
+          page={page}
+          preview={canvasRef}
+          origin={whereIsThePage}
+          active={active}
+          right={openPdf}
+          onClose={() => setReading(false)}
+        />
+      )}
+    </>
   );
 }
