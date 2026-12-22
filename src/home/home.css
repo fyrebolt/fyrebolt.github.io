@@ -81,6 +81,274 @@
   box-shadow: 0 0 0 3px var(--color-focus);
 }
 
+/* ===== Icons ===== */
+.icon {
+  position: relative;
+  display: block;
+  width: calc(68 * var(--u));
+  height: calc(68 * var(--u));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  outline: none;
+  -webkit-user-drag: none;
+}
+.icon-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: scale 0.35s var(--ease-pop);
+}
+/* A soft contact shadow, outside the clip. */
+.icon-art::before {
+  content: '';
+  position: absolute;
+  inset: 6% 4% -1%;
+  border-radius: 24%;
+  box-shadow: 0 calc(2 * var(--u)) calc(9 * var(--u)) rgba(0, 0, 0, 0.24);
+}
+.icon .art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+.icon:active .art::after {
+  opacity: 0.34;
+  transition-duration: 0s;
+}
+@media (hover: hover) {
+  .icon:hover .icon-art {
+    scale: 1.07;
+  }
+}
+.icon:active .icon-art {
+  scale: 1;
+}
+.icon:focus-visible .icon-art::before {
+  inset: 0;
+  box-shadow: 0 0 0 calc(4 * var(--u)) var(--color-focus);
+}
+.icon-label {
+  position: absolute;
+  top: calc(100% + 5.5 * var(--u));
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff;
+  font-size: max(11px, calc(12.6 * var(--u)));
+  font-weight: 510;
+  line-height: 1.2;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-shadow: 0 0 calc(6 * var(--u)) rgba(0, 0, 0, 0.32), 0 0.5px 1px rgba(0, 0, 0, 0.22);
+}
+.screen[data-compact] .icon {
+  width: calc(60 * var(--u));
+  height: calc(60 * var(--u));
+}
+
+/* ===== Dock ===== */
+.dock-bar {
+  position: relative;
+  pointer-events: auto;
+  height: calc(105 * var(--u));
+  padding: 0 calc(18.5 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(19.5 * var(--u));
+  border-radius: calc(35 * var(--u));
+  background: rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(calc(22 * var(--u))) saturate(1.15);
+  -webkit-backdrop-filter: blur(calc(22 * var(--u))) saturate(1.15);
+  box-shadow: 0 calc(6 * var(--u)) calc(28 * var(--u)) rgba(0, 0, 0, 0.12);
+}
+/* Glass catches the light along its top and bottom edges. */
+.dock-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.7),
+    rgba(255, 255, 255, 0.16) 30%,
+    rgba(255, 255, 255, 0.1) 65%,
+    rgba(255, 255, 255, 0.46)
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+.dock-rule {
+  width: 1px;
+  height: calc(56 * var(--u));
+  background: rgba(255, 255, 255, 0.34);
+}
+.screen[data-compact] .dock-bar {
+  height: calc(92 * var(--u));
+  width: calc(var(--sw) - 24 * var(--u));
+  max-width: calc(400 * var(--u));
+  justify-content: space-around;
+  padding: 0 calc(10 * var(--u));
+  gap: 0;
+  border-radius: calc(34 * var(--u));
+}
+.screen[data-compact] .dots {
+  bottom: calc(108 * var(--u));
+}
+
+/* ===== App Library ===== */
+.library {
+  position: absolute;
+  inset: 0;
+  padding: calc(var(--status) + 22 * var(--u)) calc(40 * var(--u)) calc(150 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.library-search {
+  flex: none;
+  width: min(100%, max(300px, calc(560 * var(--u))));
+  height: max(36px, calc(44 * var(--u)));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(24px) saturate(1.6);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.3);
+  color: #fff;
+  cursor: text;
+}
+.library-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+.library-search input::placeholder {
+  color: rgba(255, 255, 255, 0.72);
+}
+.library-search:focus-within {
+  background: rgba(255, 255, 255, 0.28);
+}
+.glyph-search {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.library-grid {
+  margin: auto 0;
+  display: grid;
+  grid-template-columns: repeat(4, calc(204 * var(--u)));
+  gap: calc(46 * var(--u)) calc(34 * var(--u));
+  justify-content: center;
+}
+.folder {
+  position: relative;
+}
+.folder-box {
+  aspect-ratio: 1;
+  padding: calc(24 * var(--u));
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  place-content: space-between;
+  gap: calc(20 * var(--u));
+  border-radius: calc(38 * var(--u));
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(24px) saturate(1.6);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.28);
+}
+.folder .icon {
+  width: calc(68 * var(--u));
+  height: calc(68 * var(--u));
+}
+.folder > .icon-label {
+  top: calc(100% + 9 * var(--u));
+}
+.library-list {
+  list-style: none;
+  width: min(100%, max(300px, calc(560 * var(--u))));
+  margin-top: 18px;
+}
+.library-list a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  color: #fff;
+  text-decoration: none;
+}
+.library-list a:hover,
+.library-list a:focus-visible {
+  background: rgba(255, 255, 255, 0.16);
+  outline: none;
+}
+.library-list .icon-art {
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+.library-list b {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+}
+.library-list small {
+  font-size: 13px;
+  opacity: 0.74;
+}
+.library-none {
+  padding: 40px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.75);
+}
+.library-glyph {
+  background: rgba(16, 26, 62, 0.4);
+}
+.library-glyph-grid {
+  position: absolute;
+  inset: 18%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 13%;
+}
+.screen[data-compact] .library {
+  padding: calc(var(--status) + 14px) 20px calc(130 * var(--u));
+}
+.screen[data-compact] .library-grid {
+  grid-template-columns: repeat(auto-fit, calc(160 * var(--u)));
+  gap: 38px 22px;
+  margin: 24px 0 auto;
+}
+.screen[data-compact] .folder-box {
+  padding: calc(16 * var(--u));
+  gap: calc(8 * var(--u));
+  border-radius: calc(30 * var(--u));
+}
+.screen[data-compact] .folder .icon {
+  width: calc(60 * var(--u));
+  height: calc(60 * var(--u));
+}
+
 /* ===== Widgets ===== */
 .widget {
   width: 100%;
