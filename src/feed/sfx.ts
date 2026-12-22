@@ -5,7 +5,9 @@
 // read line makes the same dry detent a notched wheel does, which is what turns
 // an abstract number on screen into something your hand can feel.
 
-import { blip, noise, setMuted } from '../utils/synth';
+import { createVoice } from '../utils/synth';
+
+const { blip, noise, setMuted } = createVoice();
 
 export const sfx = {
   setMuted,

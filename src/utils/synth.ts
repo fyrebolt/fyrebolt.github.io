@@ -5,13 +5,18 @@
 // hundred kilobytes. The context is created lazily on the first sound, so we
 // never open an AudioContext before a user gesture has happened.
 //
-// Only one app is ever loaded on a page, so the master gain and the mute flag
-// are module-level: each game keeps its own *catalogue* of sounds (see
-// `src/game/sfx.ts`, `src/feed/sfx.ts`) and shares the plumbing.
+// Several games can be open at once — in the switcher, side by side — so each
+// takes a `createVoice()` of its own: they share the plumbing and the iPad's
+// volume, but muting one leaves the others alone. What each has to say is its
+// own business (see `src/game/sfx.ts`, `src/feed/sfx.ts`, `src/retake/sfx.ts`).
+
+import { settings, subscribeSettings } from '../os/settings';
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-let muted = false;
+
+/** Full volume. The default setting, 80%, comes out at a comfortable 0.22. */
+const LOUDEST = 0.275;
 
 function audio(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -19,18 +24,19 @@ function audio(): AudioContext | null {
     try {
       ctx = new AudioContext();
       master = ctx.createGain();
-      master.gain.value = 0.22;
+      master.gain.value = LOUDEST * settings().volume;
       master.connect(ctx.destination);
+      subscribeSettings(() => {
+        if (ctx && master) {
+          master.gain.setTargetAtTime(LOUDEST * settings().volume, ctx.currentTime, 0.02);
+        }
+      });
     } catch {
       return null;
     }
   }
   if (ctx.state === 'suspended') void ctx.resume();
   return ctx;
-}
-
-export function setMuted(v: boolean) {
-  muted = v;
 }
 
 export interface BlipOptions {
@@ -43,7 +49,7 @@ export interface BlipOptions {
   fat?: number;
 }
 
-export function blip({
+function blip({
   from,
   to = from,
   dur = 0.12,
@@ -52,7 +58,7 @@ export function blip({
   fat = 0,
 }: BlipOptions) {
   const ac = audio();
-  if (!ac || !master || muted) return;
+  if (!ac || !master) return;
   const t0 = ac.currentTime;
   const env = ac.createGain();
   env.gain.setValueAtTime(0.0001, t0);
@@ -73,9 +79,9 @@ export function blip({
   }
 }
 
-export function noise(dur: number, gain: number, cutoff: number) {
+function noise(dur: number, gain: number, cutoff: number) {
   const ac = audio();
-  if (!ac || !master || muted) return;
+  if (!ac || !master) return;
   const frames = Math.floor(ac.sampleRate * dur);
   const buf = ac.createBuffer(1, frames, ac.sampleRate);
   const data = buf.getChannelData(0);
@@ -89,4 +95,25 @@ export function noise(dur: number, gain: number, cutoff: number) {
   env.gain.value = gain;
   src.connect(lp).connect(env).connect(master);
   src.start();
+}
+
+export interface Voice {
+  setMuted(v: boolean): void;
+  blip(o: BlipOptions): void;
+  noise(dur: number, gain: number, cutoff: number): void;
+}
+
+export function createVoice(): Voice {
+  let muted = false;
+  return {
+    setMuted(v) {
+      muted = v;
+    },
+    blip(o) {
+      if (!muted) blip(o);
+    },
+    noise(dur, gain, cutoff) {
+      if (!muted) noise(dur, gain, cutoff);
+    },
+  };
 }
