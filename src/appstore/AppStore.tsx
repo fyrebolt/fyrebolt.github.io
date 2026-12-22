@@ -1,171 +1,222 @@
-import { useCallback, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { gameOfTheDay } from '../home/widgets/scenes';
 import AppShell from '../ios/AppShell';
-import { Squircle } from '../ios';
+import Glyph, { type GlyphName } from '../ios/Glyph';
+import { GLYPHS } from '../ios/glyphs';
+import Push from '../ios/Push';
+import AppArt from '../os/AppArt';
+import { appById, HOME_APPS } from '../os/apps';
+import { useAppPage, useNow } from '../os/hooks';
+import { stage } from '../os/stage';
 import { PROJECTS, projectById, type Project } from './projects';
 import './appstore.css';
 
-function readHashId(): string | null {
-  const raw = window.location.hash.replace(/^#/, '');
-  return raw || null;
-}
+/** Everything that is built into this iPad, except the shop itself. */
+const BUILT_IN = HOME_APPS.filter((a) => a.id !== 'appstore' && a.id !== 'about');
 
 export default function AppStore() {
-  const [selectedId, setSelectedId] = useState<string | null>(readHashId);
-
-  useEffect(() => {
-    const onHash = () => setSelectedId(readHashId());
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
-
-  const open = useCallback((id: string) => {
-    window.location.hash = id;
-  }, []);
-  const closeDetail = useCallback(() => {
-    if (window.history.length > 1) window.history.back();
-    else window.location.hash = '';
-  }, []);
-
-  const selected = projectById(selectedId);
+  const { page, open, close } = useAppPage('/appstore/');
+  const project = projectById(page);
+  const now = useNow();
 
   return (
-    <AppShell title="App Store" maxWidth={960}>
-      {selected ? (
-        <ProjectDetail project={selected} onBack={closeDetail} />
-      ) : (
-        <StoreList onOpen={open} />
+    <Push page={project ? <ProductPage project={project} onBack={close} /> : null} onBack={close}>
+      <AppShell
+        title="App Store"
+        eyebrow={now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}
+        plain
+        maxWidth={1040}
+        right={
+          <a className="store-me" href="/about/" aria-label="About Hastin Chen">
+            HC
+          </a>
+        }
+      >
+        <Today now={now} onOpen={open} />
+
+        <Shelf title="Made for This iPad" note="Every one of these runs right here.">
+          {BUILT_IN.map((app) => (
+            <li key={app.id}>
+              <a className="row" href={app.route} onPointerEnter={() => void stage.load(app.id)}>
+                <span className="row-icon">
+                  <AppArt id={app.id} />
+                </span>
+                <RowText name={app.label} detail={app.blurb} />
+                <span className="get">Open</span>
+              </a>
+            </li>
+          ))}
+        </Shelf>
+
+        <Shelf title="Projects" note="Placeholder entries for now.">
+          {PROJECTS.map((p) => (
+            <li key={p.id}>
+              <button className="row" onClick={() => open(p.id)}>
+                <ProjectIcon project={p} className="row-icon" />
+                <RowText name={p.name} detail={`${p.category} · ${p.tagline}`} />
+                <span className="get">Get</span>
+              </button>
+            </li>
+          ))}
+        </Shelf>
+      </AppShell>
+    </Push>
+  );
+}
+
+/** The two big cards at the top: something to play, and something I made. */
+function Today({ now, onOpen }: { now: Date; onOpen: (id: string) => void }) {
+  const { id, Scene, pitch } = gameOfTheDay(now);
+  const game = appById(id);
+  const [featured] = PROJECTS;
+  return (
+    <div className="today">
+      {game && (
+        <a className="card ios-press" href={game.route} onPointerEnter={() => void stage.load(id)}>
+          <Scene />
+          <CardText label="Game of the Day" title={game.label} detail={pitch} />
+        </a>
       )}
-    </AppShell>
-  );
-}
-
-function AppIconTile({ project, size }: { project: Project; size: number }) {
-  return (
-    <Squircle
-      radius={Infinity}
-      className="store-icon"
-      style={{ width: size, height: size, background: project.gradient, fontSize: size * 0.5 }}
-    >
-      <span aria-hidden>{project.glyph}</span>
-    </Squircle>
-  );
-}
-
-function StoreList({ onOpen }: { onOpen: (id: string) => void }) {
-  const [featured, ...rest] = PROJECTS;
-  return (
-    <div className="store">
-      <header className="store-head">
-        <p className="store-eyebrow">Portfolio</p>
-        <h1 className="store-h1">Projects</h1>
-        <p className="store-sub">
-          A collection of work — placeholder entries for now. Tap any card for details.
-        </p>
-      </header>
-
-      <button className="store-featured ios-press" onClick={() => onOpen(featured.id)}>
-        <Squircle radius={26} className="store-featured-card" style={{ background: featured.gradient }}>
-          <span className="store-featured-label">Featured</span>
-          <div className="store-featured-body">
-            <div className="store-featured-glyph" aria-hidden>
-              {featured.glyph}
-            </div>
-            <div className="store-featured-text">
-              <h2>{featured.name}</h2>
-              <p>{featured.tagline}</p>
-            </div>
-            <span className="store-get" aria-hidden>
-              GET
-            </span>
-          </div>
-        </Squircle>
+      <button
+        className="card ios-press"
+        style={{ background: featured.gradient }}
+        onClick={() => onOpen(featured.id)}
+      >
+        <span className="card-mark">
+          <ProjectGlyph glyph={featured.glyph} weight={1.2} />
+        </span>
+        <CardText label="Featured Project" title={featured.name} detail={featured.tagline} />
       </button>
-
-      <h3 className="store-section">All Projects</h3>
-      <Squircle radius={22} className="store-list ios-card">
-        {rest.map((p, i) => (
-          <button
-            key={p.id}
-            className="store-row"
-            onClick={() => onOpen(p.id)}
-            style={{ borderTop: i === 0 ? 'none' : undefined }}
-          >
-            <AppIconTile project={p} size={58} />
-            <div className="store-row-text">
-              <span className="store-row-name">{p.name}</span>
-              <span className="store-row-tag">{p.category} · {p.tagline}</span>
-            </div>
-            <span className="store-get small">GET</span>
-          </button>
-        ))}
-      </Squircle>
     </div>
   );
 }
 
-function ProjectDetail({ project, onBack }: { project: Project; onBack: () => void }) {
+function CardText({ label, title, detail }: { label: string; title: string; detail: string }) {
   return (
-    <article className="detail">
-      <button className="detail-back ios-press" onClick={onBack}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-          <path d="M15 5l-7 7 7 7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        App Store
-      </button>
+    <span className="card-text">
+      <small>{label}</small>
+      <strong>{title}</strong>
+      <span>{detail}</span>
+    </span>
+  );
+}
 
-      <header className="detail-hero">
-        <AppIconTile project={project} size={116} />
-        <div className="detail-hero-text">
-          <h1>{project.name}</h1>
-          <p>{project.tagline}</p>
-          <div className="detail-hero-actions">
-            {project.url ? (
-              <a className="store-get pill" href={project.url} target="_blank" rel="noopener noreferrer">
-                OPEN
+function Shelf({ title, note, children }: { title: string; note: string; children: ReactNode }) {
+  return (
+    <section className="shelf">
+      <h2>{title}</h2>
+      <p>{note}</p>
+      <ul>{children}</ul>
+    </section>
+  );
+}
+
+function RowText({ name, detail }: { name: string; detail: string }) {
+  return (
+    <span className="row-text">
+      <b>{name}</b>
+      <small>{detail}</small>
+    </span>
+  );
+}
+
+function ProductPage({ project, onBack }: { project: Project; onBack: () => void }) {
+  const { name, tagline, category, year, tags, url, screens, description } = project;
+  return (
+    <AppShell
+      title={name}
+      large={false}
+      titleAfter={120}
+      plain
+      maxWidth={940}
+      left={
+        <button className="nav-back" onClick={onBack}>
+          <Glyph name="chevron-left" size={25} weight={2.2} />
+          App Store
+        </button>
+      }
+    >
+      <article className="product">
+        <header className="product-head">
+          <ProjectIcon project={project} className="product-icon" />
+          <div>
+            <h1>{name}</h1>
+            <p>{tagline}</p>
+            {url ? (
+              <a className="get get-main" href={url} target="_blank" rel="noopener noreferrer">
+                Open
               </a>
             ) : (
-              <span className="store-get pill">GET</span>
+              <span className="get" data-off>
+                Coming Soon
+              </span>
             )}
-            <span className="detail-cat">{project.category}</span>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <section className="detail-screens" aria-label="Screenshots">
-        {project.screens.map((g, i) => (
-          <Squircle key={i} radius={22} className="detail-screen" style={{ background: g }}>
-            <span aria-hidden>{project.glyph}</span>
-          </Squircle>
-        ))}
-      </section>
+        <dl className="product-facts">
+          <Fact label="Category" value={category} />
+          <Fact label="Year" value={year} />
+          <Fact label="Built With" value={tags[0]} more={tags.slice(1).join(', ')} />
+          <Fact label="Link" value={url ? new URL(url).host : '—'} />
+        </dl>
 
-      <section className="detail-section">
-        <h2>About</h2>
-        <p>{project.description}</p>
-      </section>
-
-      <section className="detail-section">
-        <div className="detail-tags">
-          {project.tags.map((t) => (
-            <span key={t} className="detail-chip">{t}</span>
+        <div className="product-screens" aria-label="Screenshots">
+          {screens.map((background, i) => (
+            <span key={i} style={{ background }}>
+              <ProjectGlyph glyph={project.glyph} weight={1.4} />
+            </span>
           ))}
         </div>
-      </section>
 
-      <section className="detail-info ios-card">
-        <div className="detail-info-row">
-          <span>Category</span>
-          <span>{project.category}</span>
-        </div>
-        <div className="detail-info-row">
-          <span>Year</span>
-          <span>{project.year}</span>
-        </div>
-        <div className="detail-info-row">
-          <span>Link</span>
-          <span>{project.url ? new URL(project.url).host : 'Coming soon'}</span>
-        </div>
-      </section>
-    </article>
+        <p className="product-about">{description}</p>
+
+        <h2>Information</h2>
+        <dl className="product-info">
+          <div>
+            <dt>Developer</dt>
+            <dd>Hastin Chen</dd>
+          </div>
+          <div>
+            <dt>Category</dt>
+            <dd>{category}</dd>
+          </div>
+          <div>
+            <dt>Built With</dt>
+            <dd>{tags.join(', ')}</dd>
+          </div>
+          <div>
+            <dt>Year</dt>
+            <dd>{year}</dd>
+          </div>
+        </dl>
+      </article>
+    </AppShell>
   );
+}
+
+function Fact({ label, value, more }: { label: string; value: string; more?: string }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+      {more && <dd className="more">{more}</dd>}
+    </div>
+  );
+}
+
+function ProjectIcon({ project, className }: { project: Project; className: string }) {
+  return (
+    <span className={className}>
+      <span className="art project-icon" style={{ background: project.gradient }}>
+        <ProjectGlyph glyph={project.glyph} />
+      </span>
+    </span>
+  );
+}
+
+/** One of our own line icons if there is one by that name, otherwise whatever was typed. */
+function ProjectGlyph({ glyph, weight = 1.8 }: { glyph: string; weight?: number }) {
+  if (glyph in GLYPHS) return <Glyph name={glyph as GlyphName} size="1em" weight={weight} />;
+  return <span aria-hidden>{glyph}</span>;
 }
