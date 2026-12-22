@@ -1,17 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import {
-  buildRanks,
-  exactDate,
-  insightFor,
-  type Insight,
-  type TrackerData,
-} from './data';
+import { useEffect, useMemo, useState } from 'react';
+import { Group } from '../ios';
+import Sheet from '../ios/Sheet';
+import { ordinal } from '../tracker/names';
+import { Monogram, Verified } from '../tracker/People';
 import { fetchAvatar, fetchProfileInfo, loadToken, probeAgent, type LiveProfile } from './agent';
-import Avatar from './Avatar';
+import { buildRanks, exactDate, insightFor, type Insight, type TrackerData } from './data';
 
 /**
- * Profile popup.
+ * One account, in a sheet.
  *
  * Two tiers of information, deliberately kept distinct:
  *  • what the tracker knows — dates, positions, recorded events. Always present,
@@ -35,38 +31,9 @@ export default function ProfileSheet({
     [username, data, followerRanks, followingRanks],
   );
 
-  // Where to put the dialog.
-  //
-  // `position: fixed` can't be trusted here: .ipad-frame is scaled and
-  // .app-body is translated, and a transformed ancestor becomes the containing
-  // block for fixed descendants. The backdrop was therefore sizing itself
-  // against the full scrollable content and landing off-screen. Portalling to
-  // <body> escapes those transforms, and measuring the device screen keeps the
-  // dialog centred on it rather than on the whole browser window.
-  const [screenBox, setScreenBox] = useState<ScreenBox>(measureScreen);
-  useEffect(() => {
-    const remeasure = () => setScreenBox(measureScreen());
-    window.addEventListener('resize', remeasure);
-    return () => window.removeEventListener('resize', remeasure);
-  }, []);
-
   const [live, setLive] = useState<LiveProfile | null>(null);
-  const [liveState, setLiveState] = useState<'loading' | 'done' | 'unavailable'>('loading');
-  const [avatar, setAvatar] = useState<string | null>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
-
-  // Escape to dismiss, and move focus into the dialog for keyboard users.
-  useEffect(() => {
-    // preventScroll matters: without it the browser scrolls the focused button
-    // into view, dragging the page behind the dialog and losing your place in
-    // the list you just clicked from.
-    closeRef.current?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  const [asking, setAsking] = useState(() => loadToken() !== null);
+  const [picture, setPicture] = useState<string | null>(null);
 
   useEffect(() => {
     // No state resets here: the sheet is keyed on username by its parent, so a
@@ -76,14 +43,11 @@ export default function ProfileSheet({
 
     (async () => {
       const token = loadToken();
-      if (!token || !(await probeAgent())) {
-        if (alive) setLiveState('unavailable');
-        return;
-      }
-      const info = await fetchProfileInfo(token, username);
+      if (!token) return;
+      const info = (await probeAgent()) ? await fetchProfileInfo(token, username) : null;
       if (!alive) return;
       setLive(info);
-      setLiveState(info ? 'done' : 'unavailable');
+      setAsking(false);
       if (info?.pic) {
         const blob = await fetchAvatar(token, info.pic);
         if (!alive) {
@@ -91,7 +55,7 @@ export default function ProfileSheet({
           return;
         }
         objectUrl = blob;
-        setAvatar(blob);
+        setPicture(blob);
       }
     })();
 
@@ -101,180 +65,118 @@ export default function ProfileSheet({
     };
   }, [username]);
 
-  const displayName = live?.fullName || insight.name;
+  const name = live?.fullName || insight.name;
+  const standing = [
+    insight.followsYou && insight.youFollow
+      ? 'Mutual'
+      : insight.followsYou
+        ? 'You don’t follow back'
+        : insight.youFollow
+          ? 'Doesn’t follow you back'
+          : 'No longer connected',
+    (live?.private ?? insight.private) && 'Private account',
+    live?.notFound && 'Instagram has no such account any more',
+  ].filter(Boolean);
 
-  return createPortal(
-    <div className="ig-sheet-backdrop" style={screenBox} onClick={onClose} role="presentation">
-      <div
-        className="ig-sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Profile: @${insight.username}`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button ref={closeRef} className="ig-sheet-close" onClick={onClose} aria-label="Close">
-          ✕
-        </button>
-
-        <header className="ig-sheet-head">
-          <Avatar username={insight.username} src={avatar} className="ig-sheet-avatar" />
-          <div className="ig-sheet-id">
-            {displayName && <span className="ig-sheet-name">{displayName}</span>}
-            <a
-              className="ig-sheet-handle"
-              href={`https://instagram.com/${insight.username}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              @{insight.username}
-            </a>
-            <span className="ig-sheet-badges">
-              {(live?.verified ?? insight.verified) && <span className="ig-chip verified">verified</span>}
-              {(live?.private ?? insight.private) && <span className="ig-chip">private</span>}
-              {insight.followsYou && insight.youFollow && <span className="ig-chip mutual">mutual</span>}
-              {insight.followsYou && !insight.youFollow && (
-                <span className="ig-chip fan">you don’t follow back</span>
-              )}
-              {!insight.followsYou && insight.youFollow && (
-                <span className="ig-chip ghost">doesn’t follow you back</span>
-              )}
-            </span>
-          </div>
-        </header>
-
+  return (
+    <Sheet title={`@${insight.username}`} onClose={onClose}>
+      <header className="tk-card">
+        <Monogram name={name || insight.username} src={picture} size={84} />
+        <h3>
+          {name || insight.username} {(live?.verified ?? insight.verified) && <Verified />}
+        </h3>
+        <a
+          href={`https://instagram.com/${insight.username}`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          @{insight.username}
+        </a>
+        {live?.bio && <p>{live.bio}</p>}
+        <p className="tk-tags">{standing.join(' · ')}</p>
         {live && !live.notFound && (
-          <div className="ig-sheet-counts">
+          <div className="tk-counts">
             <Count label="Posts" value={live.posts} />
             <Count label="Followers" value={live.followers} />
             <Count label="Following" value={live.following} />
           </div>
         )}
-        {live?.bio && <p className="ig-sheet-bio">{live.bio}</p>}
-        {liveState === 'loading' && <p className="ig-sheet-live-note">Loading live details…</p>}
-        {liveState === 'unavailable' && (
-          <p className="ig-sheet-live-note">
-            Live details (picture, bio, counts) need the local agent running on this Mac.
-          </p>
-        )}
-        {live?.notFound && (
-          <p className="ig-sheet-live-note">Instagram has no such account any more.</p>
-        )}
+        {asking && <p className="tk-tags">Asking Instagram…</p>}
+      </header>
 
-        <Relationship insight={insight} />
+      <Relationship insight={insight} />
 
-        {insight.events.length > 0 && (
-          <div className="ig-sheet-block">
-            <h3 className="ig-sheet-h3">Recorded activity</h3>
-            <ul className="ig-sheet-events">
-              {insight.events.map((e, i) => (
-                <li key={`${e.kind}-${e.t}-${i}`}>
-                  <span className={`ig-sheet-dot ${e.dir === 'out' ? 'out' : e.kind}`} aria-hidden />
+      {insight.events.length > 0 && (
+        <Group title="Recorded Activity" flush>
+          <dl>
+            {insight.events.map((e, i) => (
+              <div className="ios-row tk-fact" key={`${e.kind}-${e.t}-${i}`}>
+                <dt>
                   {e.dir === 'out'
                     ? `You ${e.kind === 'follow' ? 'followed' : 'unfollowed'} them`
-                    : e.kind === 'follow'
-                      ? 'They followed you'
-                      : 'They unfollowed you'}
-                  <span className="ig-sheet-event-date">{exactDate(e.t)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-    </div>,
-    document.body,
+                    : `They ${e.kind === 'follow' ? 'followed' : 'unfollowed'} you`}
+                </dt>
+                <dd>{exactDate(e.t)}</dd>
+              </div>
+            ))}
+          </dl>
+        </Group>
+      )}
+    </Sheet>
   );
 }
 
-interface ScreenBox {
-  top: number;
-  left: number;
-  width: number;
-  height: number;
-  borderRadius: string;
-}
-
-/** The iPad screen's on-screen rectangle, or the whole window as a fallback. */
-function measureScreen(): ScreenBox {
-  const el = document.querySelector('.screen');
-  if (!el) {
-    return { top: 0, left: 0, width: window.innerWidth, height: window.innerHeight, borderRadius: '0px' };
-  }
-  const r = el.getBoundingClientRect();
-  return {
-    top: r.top,
-    left: r.left,
-    width: r.width,
-    height: r.height,
-    // Follow the device's rounded corners so the dim doesn't overhang them.
-    borderRadius: getComputedStyle(el).borderRadius,
-  };
-}
-
 function Relationship({ insight }: { insight: Insight }) {
-  const ordinal = (n: number) => {
-    const s = ['th', 'st', 'nd', 'rd'];
-    const v = n % 100;
-    return `${n.toLocaleString()}${s[(v - 20) % 10] ?? s[v] ?? s[0]}`;
-  };
-
+  const { followerRank, followingRank } = insight;
   return (
-    <div className="ig-sheet-block">
-      <h3 className="ig-sheet-h3">Your history</h3>
-      <dl className="ig-sheet-facts">
-        {insight.followsYou ? (
-          <>
-            <dt>They followed you</dt>
-            <dd>
-              {insight.followedYouAt ? exactDate(insight.followedYouAt) : 'date unknown'}
-              {insight.followerRank && (
-                <span className="ig-sheet-rank">
-                  your {ordinal(insight.followerRank)} follower of{' '}
-                  {insight.followerTotal.toLocaleString()}
-                </span>
-              )}
-            </dd>
-          </>
-        ) : (
-          <>
-            <dt>They follow you</dt>
-            <dd>No</dd>
-          </>
-        )}
-
-        {insight.youFollow ? (
-          <>
-            <dt>You followed them</dt>
-            <dd>
-              {insight.youFollowedAt ? exactDate(insight.youFollowedAt) : 'date unknown'}
-              {insight.followingRank && (
-                <span className="ig-sheet-rank">
-                  your {ordinal(insight.followingRank)} follow of{' '}
-                  {insight.followingTotal.toLocaleString()}
-                </span>
-              )}
-            </dd>
-          </>
-        ) : (
-          <>
-            <dt>You follow them</dt>
-            <dd>No</dd>
-          </>
-        )}
+    <Group
+      flush
+      note={
+        (followerRank || followingRank) &&
+        'Counted among people who are still there. Anyone who followed and later left isn’t in the data, so a true all-time place can’t be recovered.'
+      }
+    >
+      <dl>
+        <div className="ios-row tk-fact">
+          <dt>{insight.followsYou ? 'Followed you' : 'Follows you'}</dt>
+          <dd>
+            {!insight.followsYou
+              ? 'No'
+              : insight.followedYouAt
+                ? exactDate(insight.followedYouAt)
+                : 'Date unknown'}
+            {followerRank && (
+              <small>
+                Your {ordinal(followerRank)} follower of {insight.followerTotal.toLocaleString()}
+              </small>
+            )}
+          </dd>
+        </div>
+        <div className="ios-row tk-fact">
+          <dt>{insight.youFollow ? 'You followed them' : 'You follow them'}</dt>
+          <dd>
+            {!insight.youFollow
+              ? 'No'
+              : insight.youFollowedAt
+                ? exactDate(insight.youFollowedAt)
+                : 'Date unknown'}
+            {followingRank && (
+              <small>
+                Your {ordinal(followingRank)} follow of {insight.followingTotal.toLocaleString()}
+              </small>
+            )}
+          </dd>
+        </div>
       </dl>
-      <p className="ig-sheet-note">
-        Positions count current relationships only — anyone who followed and later left isn’t in the
-        data, so a true all-time position can’t be recovered.
-      </p>
-    </div>
+    </Group>
   );
 }
 
 function Count({ label, value }: { label: string; value: number | null }) {
   return (
-    <div className="ig-sheet-count">
-      <span className="ig-sheet-count-value">{value == null ? '—' : value.toLocaleString()}</span>
-      <span className="ig-sheet-count-label">{label}</span>
+    <div>
+      <b>{value == null ? '—' : value.toLocaleString()}</b>
+      <small>{label}</small>
     </div>
   );
 }

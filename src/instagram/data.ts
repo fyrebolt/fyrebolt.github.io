@@ -244,6 +244,9 @@ export function buildDayActivity(
     const d = at(dayKey(e.t));
     if (isOutbound(e)) d.outbound.push(e);
     else if (e.kind === 'unfollow') d.unfollows.push(e);
+    // Someone who has left again since isn't in `followers`, but the log saw
+    // them arrive.
+    else if (!d.follows.some((p) => p.username === e.username)) d.follows.push(e);
   }
   return map;
 }
@@ -260,33 +263,14 @@ export function trackingStartedAt(snapshots: Snapshot[]): string | null {
   return first ? first.t : null;
 }
 
-export interface RangeStats {
-  current: number;
-  start: number;
-  delta: number;
-  peak: number;
-  low: number;
-}
-
-/** Follower stats over the snapshots that fall within the last `days` (0 = all). */
-export function statsForRange(snapshots: Snapshot[], days: number): RangeStats {
-  const pts = filterRange(snapshots, days);
-  const current = pts.length ? pts[pts.length - 1].followers : 0;
-  const start = pts.length ? pts[0].followers : 0;
-  const counts = pts.map((p) => p.followers);
-  return {
-    current,
-    start,
-    delta: current - start,
-    peak: counts.length ? Math.max(...counts) : 0,
-    low: counts.length ? Math.min(...counts) : 0,
-  };
-}
-
-/** Snapshots within the last `days` (0 = all of them). */
+/**
+ * Snapshots within `days` of the latest one (0 = all of them). Counted back from
+ * the last reading rather than from today, or a tracker that has fallen behind
+ * would have nothing to show for its last month.
+ */
 export function filterRange(snapshots: Snapshot[], days: number): Snapshot[] {
-  if (!days) return snapshots;
-  const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+  if (!days || !snapshots.length) return snapshots;
+  const cutoff = Date.parse(snapshots[snapshots.length - 1].t) - days * 24 * 60 * 60 * 1000;
   const within = snapshots.filter((s) => new Date(s.t).getTime() >= cutoff);
   // Always keep at least the last two points so the graph never collapses.
   return within.length >= 2 ? within : snapshots.slice(-2);

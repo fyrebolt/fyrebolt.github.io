@@ -1,43 +1,59 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AppShell from '../ios/AppShell';
-import { Segmented } from '../ios';
+import { Button, Group, Segmented } from '../ios';
+import Glyph from '../ios/Glyph';
+import Push from '../ios/Push';
+import { useFileDrop } from '../ios/useFileDrop';
+import { useAppPage } from '../os/hooks';
+import { Age, ImportNote, type ImportState } from '../tracker/Data';
+import DayLog, { type DayColumn } from '../tracker/DayLog';
+import LineChart, { type Point } from '../tracker/LineChart';
+import { LinkRow, PeoplePage, type PersonRow } from '../tracker/People';
+import '../tracker/tracker.css';
+import { useAgentSession } from './agentSession';
 import {
-  groupByDay,
-  loadTrackerData,
-  loadLocalData,
-  saveLocalData,
+  buildDayActivity,
   clearLocalData,
+  dayKey,
   downloadHistoryJson,
+  exactDate,
+  filterRange,
+  groupByDay,
+  loadLocalData,
+  loadTrackerData,
+  monthYear,
+  relationships,
+  saveLocalData,
+  searchProfiles,
+  sortProfiles,
   staleness,
-  statsForRange,
-  type DayBucket,
+  timeAgo,
+  trackingStartedAt,
+  type DayActivity,
   type FollowEvent,
+  type ListKind,
+  type Profile,
+  type Relationships,
   type TrackerData,
 } from './data';
-import { parseExport, buildFromExport } from './importZip';
-import ImportPanel, { type ImportState } from './ImportPanel';
-import FollowerChart from './FollowerChart';
-import PeopleSection from './PeopleSection';
+import DataPage from './DataPage';
+import { buildFromExport, parseExport } from './importZip';
 import ProfileSheet from './ProfileSheet';
 import './instagram.css';
 
-type Range = '7' | '30' | '90' | '365' | '0';
-
-const RANGE_OPTIONS: Array<{ value: Range; label: string }> = [
-  { value: '7', label: '7D' },
-  { value: '30', label: '30D' },
-  { value: '90', label: '90D' },
-  { value: '365', label: '1Y' },
-  { value: '0', label: 'All' },
-];
+const TITLE = 'Instagram Tracker';
 
 export default function InstagramTracker() {
   const [data, setData] = useState<TrackerData | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [range, setRange] = useState<Range>('30');
   const [importState, setImportState] = useState<ImportState>({ busy: false });
+  /** Whether this browser is holding on to data of its own. */
+  const [local, setLocal] = useState(false);
+  const [person, setPerson] = useState<string | null>(null);
+  const { page, open, close } = useAppPage('/instagram/');
+  const session = useAgentSession(page === 'data');
 
-  // Mirrored into a ref so handleFile can diff against the current data without
+  // Mirrored into a ref so handleFiles can diff against the current data without
   // being re-created (and re-passed) on every update. Written after commit.
   const dataRef = useRef<TrackerData | null>(null);
   useEffect(() => {
@@ -48,10 +64,11 @@ export default function InstagramTracker() {
     let cancelled = false;
     // Prefer locally imported data (from a data-export ZIP) over the committed
     // file, unless the committed one is newer — the daily job writes that.
-    const local = loadLocalData();
+    const mine = loadLocalData();
     loadTrackerData().then((remote) => {
       if (cancelled) return;
-      const best = pickFresher(local, remote);
+      const best = pickFresher(mine, remote);
+      setLocal(mine !== null);
       setData(best);
       setStatus(best ? 'ready' : 'error');
     });
@@ -60,27 +77,35 @@ export default function InstagramTracker() {
     };
   }, []);
 
-  const handleFiles = useCallback(async (files: File[]) => {
-    setImportState({ busy: true });
-    try {
-      const imported = await parseExport(files);
-      const next = buildFromExport(imported, dataRef.current);
-      saveLocalData(next);
-      setData(next);
-      setStatus('ready');
-      setImportState({
-        busy: false,
-        note:
-          `Imported ${imported.followers.length.toLocaleString()} followers and ` +
-          `${imported.following.length.toLocaleString()} following.`,
-      });
-    } catch (e) {
-      setImportState({ busy: false, error: e instanceof Error ? e.message : 'Import failed.' });
-    }
+  const keep = useCallback((next: TrackerData) => {
+    saveLocalData(next);
+    setLocal(true);
+    setData(next);
+    setStatus('ready');
   }, []);
+
+  const handleFiles = useCallback(
+    async (files: File[]) => {
+      setImportState({ busy: true });
+      try {
+        const imported = await parseExport(files);
+        keep(buildFromExport(imported, dataRef.current));
+        setImportState({
+          busy: false,
+          note:
+            `Imported ${imported.followers.length.toLocaleString()} followers and ` +
+            `${imported.following.length.toLocaleString()} following.`,
+        });
+      } catch (e) {
+        setImportState({ busy: false, error: e instanceof Error ? e.message : 'Import failed.' });
+      }
+    },
+    [keep],
+  );
 
   const handleClear = useCallback(() => {
     clearLocalData();
+    setLocal(false);
     setImportState({ busy: false });
     setStatus('loading');
     loadTrackerData().then((d) => {
@@ -89,48 +114,99 @@ export default function InstagramTracker() {
     });
   }, []);
 
-  /**
-   * A local "Update now" run just finished. Its output comes straight from the
-   * agent rather than the network, because the deployed copy of history.json is
-   * a GitHub Pages redeploy behind.
-   */
-  const handlePulled = useCallback((fresh: TrackerData) => {
-    saveLocalData(fresh);
-    setData(fresh);
-    setStatus('ready');
-  }, []);
+  const drop = useFileDrop(handleFiles, 'Drop to Import');
 
-  return (
-    <AppShell
-      title="Instagram Tracker"
-      maxWidth={880}
-      right={
-        data ? (
-          <a
-            className="ios-btn ios-btn-ghost ig-open"
-            href={`https://instagram.com/${data.account}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            @{data.account}
-          </a>
-        ) : undefined
-      }
-    >
-      <ImportPanel
+  const sets = useMemo(
+    () => relationships(data?.followers ?? [], data?.following ?? []),
+    [data?.followers, data?.following],
+  );
+
+  const list = LISTS.find((l) => l.kind === page);
+  const pushed =
+    page === 'data' ? (
+      <DataPage
         data={data}
         state={importState}
+        local={local}
+        session={session}
+        onBack={close}
         onFiles={handleFiles}
         onDownload={() => data && downloadHistoryJson(data)}
         onClear={handleClear}
-        onPulled={handlePulled}
+        // A run that has just finished hands over its output directly, because
+        // the deployed copy of history.json is a Pages redeploy behind.
+        onPulled={keep}
       />
-      {status === 'loading' && <div className="ig-placeholder">Loading follower history…</div>}
-      {status === 'error' && (
-        <div className="ig-placeholder">Couldn’t load tracker data. Try again later.</div>
+    ) : list && data ? (
+      <PeoplePage
+        key={list.kind}
+        title={list.label}
+        hint={list.hint}
+        back={TITLE}
+        onBack={close}
+        total={sets[list.kind].length}
+        find={(query, sort) =>
+          sortProfiles(searchProfiles(sets[list.kind], query), sort).map(profileRow)
+        }
+        searchFor="Name or username"
+        onOpen={setPerson}
+      />
+    ) : null;
+
+  return (
+    <div className="ig">
+      <Push page={pushed} onBack={close}>
+        <AppShell
+          title={TITLE}
+          maxWidth={1040}
+          eyebrow={data && !data.sample && `Updated ${exactDate(data.generatedAt)}`}
+          right={
+            data && (
+              <a
+                className="ios-btn ios-btn-ghost"
+                href={`https://instagram.com/${data.account}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                @{data.account}
+                <Glyph name="external-link" size={15} weight={2.2} />
+              </a>
+            )
+          }
+        >
+          {status === 'loading' && <p className="tk-none">Loading follower history…</p>}
+          {status === 'error' && (
+            <p className="tk-none">Couldn’t load the follower history. Try again later.</p>
+          )}
+          {status === 'ready' && data && (
+            <>
+              {data.sample && (
+                <Group>
+                  <p className="tk-sample">
+                    This is sample data. Import an Instagram export, or run the daily pull, to track{' '}
+                    <b>@{data.account}</b> for real.
+                  </p>
+                  <Button variant="primary" onClick={() => open('data')}>
+                    Set Up
+                  </Button>
+                </Group>
+              )}
+              <Tracker data={data} sets={sets} onOpenPage={open} onOpenPerson={setPerson} />
+            </>
+          )}
+        </AppShell>
+      </Push>
+      {page !== 'data' && <ImportNote state={importState} floating />}
+      {drop}
+      {person && data && (
+        <ProfileSheet
+          key={person}
+          username={person}
+          data={data}
+          onClose={() => setPerson(null)}
+        />
       )}
-      {status === 'ready' && data && <TrackerBody data={data} range={range} setRange={setRange} />}
-    </AppShell>
+    </div>
   );
 }
 
@@ -143,257 +219,325 @@ function pickFresher(a: TrackerData | null, b: TrackerData | null): TrackerData 
   return tb > ta ? b : a;
 }
 
-function TrackerBody({
+const profileRow = (p: Profile): PersonRow => ({
+  id: p.username,
+  name: p.name || p.username,
+  sub: `@${p.username}`,
+  note: monthYear(p.since),
+  verified: p.verified,
+});
+
+const eventRow = (e: { username: string; name?: string }, sub = `@${e.username}`): PersonRow => ({
+  id: e.username,
+  name: e.name || `@${e.username}`,
+  sub: e.name || sub !== `@${e.username}` ? sub : undefined,
+});
+
+function Tracker({
   data,
-  range,
-  setRange,
+  sets,
+  onOpenPage,
+  onOpenPerson,
 }: {
   data: TrackerData;
-  range: Range;
-  setRange: (r: Range) => void;
+  sets: Relationships;
+  onOpenPage: (page: string) => void;
+  onOpenPerson: (username: string) => void;
 }) {
-  const days = Number(range);
-  const stats = useMemo(() => statsForRange(data.snapshots, days), [data.snapshots, days]);
   const buckets = useMemo(() => groupByDay(data.events), [data.events]);
-
-  // Chart zoom + pinned day. Held here so picking a preset can clear the zoom.
-  const [domain, setDomain] = useState<[number, number] | null>(null);
-  const [pickedDay, setPickedDay] = useState<string | null>(null);
-  const [openProfile, setOpenProfile] = useState<string | null>(null);
-
-  const [selectedDay, setSelectedDay] = useState<string>(() => buckets[0]?.key ?? '');
-  const selected = buckets.find((b) => b.key === selectedDay) ?? buckets[0];
-
-  const rangeLabel = days === 0 ? 'all time' : `last ${days} days`;
-  const up = stats.delta >= 0;
+  const activity = useMemo(
+    () => buildDayActivity(data.followers ?? [], data.events),
+    [data.followers, data.events],
+  );
+  const [day, setDay] = useState(() => buckets[0]?.key ?? '');
 
   return (
-    <div className="ig">
-      {data.sample ? (
-        <div className="ig-banner" role="note">
-          <span className="ig-banner-dot" aria-hidden />
-          Showing sample data. Run the daily pull (or import your export above) to track{' '}
-          <strong>@{data.account}</strong> for real.
-        </div>
-      ) : (
-        <StaleBanner generatedAt={data.generatedAt} />
-      )}
-
-      <section className="ig-hero">
-        <div className="ig-hero-main">
-          <span className="ig-hero-label">Followers</span>
-          <span className="ig-hero-count">{stats.current.toLocaleString()}</span>
-          <span className={`ig-delta ${up ? 'up' : 'down'}`}>
-            <Arrow up={up} /> {up ? '+' : ''}
-            {stats.delta.toLocaleString()} <span className="ig-delta-sub">· {rangeLabel}</span>
-          </span>
-        </div>
-        <Segmented
-          options={RANGE_OPTIONS}
-          value={range}
-          onChange={(r) => {
-            setRange(r);
-            setDomain(null);
-          }}
-          className="ig-range"
-        />
-      </section>
-
-      <FollowerChart
-        data={data}
-        days={days}
-        domain={domain}
-        setDomain={setDomain}
-        selected={pickedDay}
-        setSelected={setPickedDay}
-        onOpen={setOpenProfile}
-      />
-
-      <section className="ig-activity">
-        <h2 className="ig-section-title">Daily activity</h2>
-        {buckets.length === 0 ? (
-          <div className="ig-placeholder small">
-            No follow/unfollow activity recorded yet — the first daily run sets the baseline.
-          </div>
-        ) : (
-          <>
-            <div className="ig-day-strip" role="tablist" aria-label="Days with activity">
-              {buckets.slice(0, 30).map((b) => (
-                <button
-                  key={b.key}
-                  role="tab"
-                  aria-selected={b.key === selected?.key}
-                  className={`ig-day-chip ${b.key === selected?.key ? 'is-active' : ''}`}
-                  onClick={() => setSelectedDay(b.key)}
-                >
-                  <span className="ig-day-chip-date">{shortDate(b.key)}</span>
-                  <span className="ig-day-chip-net">
-                    <span className="pos">+{b.follows.length}</span>
-                    <span className="neg">−{b.unfollows.length}</span>
-                    {b.outbound.length > 0 && <span className="out">⇢{b.outbound.length}</span>}
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            {selected && (
-              <DayDetail bucket={selected} account={data.account} onOpen={setOpenProfile} />
-            )}
-          </>
-        )}
-      </section>
-
-      <PeopleSection
-        followers={data.followers ?? []}
-        following={data.following ?? []}
-        onOpen={setOpenProfile}
-      />
-
-      {openProfile && (
-        <ProfileSheet
-          key={openProfile}
-          username={openProfile}
+    <>
+      <History data={data} activity={activity} day={day} onDay={setDay} />
+      {day ? (
+        <Days
           data={data}
-          onClose={() => setOpenProfile(null)}
+          recorded={buckets.slice(0, 30).map((b) => b.key)}
+          activity={activity}
+          day={day}
+          onDay={setDay}
+          onOpen={onOpenPerson}
         />
+      ) : (
+        <p className="tk-none">Nobody has come or gone yet. The first daily run sets the baseline.</p>
       )}
-    </div>
+      <Lists sets={sets} onOpen={onOpenPage} />
+      <DataRow data={data} onClick={() => onOpenPage('data')} />
+    </>
+  );
+}
+
+// ===== The number, and how it got there =====
+
+type Range = '7' | '30' | '90' | '365' | '0' | 'zoom';
+const RANGES: Array<{ value: Range; label: string }> = [
+  { value: '7', label: '7D' },
+  { value: '30', label: '30D' },
+  { value: '90', label: '90D' },
+  { value: '365', label: '1Y' },
+  { value: '0', label: 'All' },
+];
+
+function History({
+  data,
+  activity,
+  day,
+  onDay,
+}: {
+  data: TrackerData;
+  activity: Map<string, DayActivity>;
+  day: string;
+  onDay: (key: string) => void;
+}) {
+  const [range, setRange] = useState<Range>('365');
+  const [zoom, setZoom] = useState<[number, number] | null>(null);
+  const [at, setAt] = useState<number | null>(null);
+
+  const points = useMemo<Point[]>(() => {
+    const all = data.snapshots;
+    const within = zoom
+      ? all.filter((s) => {
+          const t = Date.parse(s.t);
+          return t >= zoom[0] && t <= zoom[1];
+        })
+      : filterRange(all, Number(range));
+    return (within.length >= 2 ? within : all.slice(-2)).map((s) => ({
+      t: Date.parse(s.t),
+      v: s.followers,
+    }));
+  }, [data.snapshots, range, zoom]);
+
+  // The day under the chart is marked on it, unless it is simply the latest.
+  const marked = useMemo(() => {
+    for (let i = points.length - 2; i >= 0; i--) if (dayKey(iso(points[i].t)) === day) return i;
+    return -1;
+  }, [points, day]);
+
+  if (points.length < 2) {
+    return <p className="tk-none">There isn’t enough history yet to draw a graph.</p>;
+  }
+
+  const last = points[points.length - 1];
+  const here = points[at ?? -1];
+  const change = last.v - points[0].v;
+  const that = here && activity.get(dayKey(iso(here.t)));
+
+  return (
+    <Group
+      className="tk-history"
+      note="Drag across the chart to zoom in. Click it to see who came and went that day."
+    >
+      <div className="tk-head">
+        <div className="tk-figure">
+          <small>Followers</small>
+          <b>{(here ?? last).v.toLocaleString()}</b>
+          {here ? (
+            <span>
+              {exactDate(iso(here.t))}
+              {that && that.follows.length > 0 && <i data-up> +{that.follows.length}</i>}
+              {that && that.unfollows.length > 0 && <i data-down> −{that.unfollows.length}</i>}
+            </span>
+          ) : (
+            <span>
+              <i data-up={change > 0 || undefined} data-down={change < 0 || undefined}>
+                {change < 0 ? '−' : '+'}
+                {Math.abs(change).toLocaleString()}
+              </i>{' '}
+              since {exactDate(iso(points[0].t))}
+            </span>
+          )}
+        </div>
+        <div className="tk-tools">
+          {zoom && (
+            <button className="ios-btn ios-btn-ghost" onClick={() => setZoom(null)}>
+              Reset
+            </button>
+          )}
+          <Segmented
+            options={RANGES}
+            value={zoom ? 'zoom' : range}
+            onChange={(r) => {
+              setRange(r);
+              setZoom(null);
+            }}
+          />
+        </div>
+      </div>
+      <LineChart
+        points={points}
+        label={`Followers since ${exactDate(iso(points[0].t))}`}
+        describe={(p) => `${exactDate(iso(p.t))}: ${p.v.toLocaleString()} followers`}
+        at={at}
+        onAt={setAt}
+        marked={marked}
+        onPick={(i) => onDay(dayKey(iso(points[i].t)))}
+        onZoom={(from, to) => {
+          setAt(null);
+          setZoom([from, to]);
+        }}
+      />
+    </Group>
+  );
+}
+
+const iso = (t: number) => new Date(t).toISOString();
+
+// ===== Who came and went =====
+
+function Days({
+  data,
+  recorded,
+  activity,
+  day,
+  onDay,
+  onOpen,
+}: {
+  data: TrackerData;
+  /** Days with something in the log, newest first. */
+  recorded: string[];
+  activity: Map<string, DayActivity>;
+  day: string;
+  onDay: (key: string) => void;
+  onOpen: (username: string) => void;
+}) {
+  const began = useMemo(() => {
+    const t = trackingStartedAt(data.snapshots);
+    return t ? dayKey(t) : null;
+  }, [data.snapshots]);
+
+  // A day picked off the chart can be one from before there was a log.
+  const keys = recorded.includes(day) ? recorded : [...recorded, day].sort().reverse();
+  const today = activity.get(day);
+  const before = began !== null && day < began;
+
+  const columns: DayColumn[] = [
+    {
+      title: 'Followed You',
+      people: (today?.follows ?? []).map((p) => eventRow(p)),
+      none: 'Nobody new.',
+    },
+  ];
+  if (!before) {
+    columns.push({
+      title: 'Unfollowed You',
+      people: (today?.unfollows ?? []).map((e) => eventRow(e)),
+      none: 'Nobody left.',
+    });
+    if (today?.outbound.length) {
+      columns.push({
+        title: 'By You',
+        people: today.outbound.map((e: FollowEvent) =>
+          eventRow(e, e.kind === 'follow' ? 'You followed' : 'You unfollowed'),
+        ),
+        none: '',
+      });
+    }
+  }
+
+  return (
+    <DayLog
+      title="Daily Activity"
+      days={keys.map((key) => {
+        const d = activity.get(key);
+        const yours = d?.outbound.length ?? 0;
+        return {
+          key,
+          gained: d?.follows.length ?? 0,
+          lost: d?.unfollows.length ?? 0,
+          other: yours ? `${yours} by you` : undefined,
+        };
+      })}
+      day={day}
+      onDay={onDay}
+      columns={columns}
+      note={
+        before
+          ? `From before daily tracking began on ${exactDate(began)}, so this is whoever followed that day and still does. Anyone who left before then is lost to history.`
+          : undefined
+      }
+      onOpen={onOpen}
+    />
+  );
+}
+
+// ===== Everyone =====
+
+const LISTS: Array<{ kind: ListKind; label: string; hint: string; tone?: string }> = [
+  {
+    kind: 'mutuals',
+    label: 'Mutuals',
+    hint: 'You follow each other.',
+    tone: 'var(--ig-both)',
+  },
+  {
+    kind: 'fans',
+    label: 'You Don’t Follow Back',
+    hint: 'They follow you, and you haven’t followed back.',
+    tone: 'var(--ig-them)',
+  },
+  {
+    kind: 'ghosts',
+    label: 'Don’t Follow You Back',
+    hint: 'You follow them, and they haven’t followed back.',
+    tone: 'var(--ig-you)',
+  },
+  { kind: 'followers', label: 'Followers', hint: 'Everyone who follows you.' },
+  { kind: 'following', label: 'Following', hint: 'Everyone you follow.' },
+];
+
+function Lists({ sets, onOpen }: { sets: Relationships; onOpen: (page: string) => void }) {
+  if (!sets.followers.length && !sets.following.length) return null;
+  const split = LISTS.filter((l) => l.tone && sets[l.kind].length > 0);
+  return (
+    <section className="tk-section">
+      <h2 className="tk-h2">People</h2>
+      <Group flush>
+        <div className="tk-split" aria-hidden>
+          {split.map((l) => (
+            <span key={l.kind} style={{ flex: sets[l.kind].length, background: l.tone }} />
+          ))}
+        </div>
+        {LISTS.map((l) => (
+          <LinkRow
+            key={l.kind}
+            tone={l.tone}
+            value={sets[l.kind].length.toLocaleString()}
+            onClick={() => onOpen(l.kind)}
+          >
+            {l.label}
+          </LinkRow>
+        ))}
+      </Group>
+    </section>
   );
 }
 
 /**
- * Warns when the daily pull has clearly stopped. The site can't reach the job,
- * so the age of the data is the only signal available to it — and a tracker that
- * has silently stalled is worse than one that says so.
+ * Where the numbers come from. The site can't reach the job that collects them,
+ * so their age is all it has to go on — and a tracker that has silently stalled
+ * is worse than one that says so.
  */
-function StaleBanner({ generatedAt }: { generatedAt: string }) {
-  const { hours, level } = staleness(generatedAt);
-  if (level === 'ok') return null;
-
-  const days = Math.floor(hours / 24);
-  const age = days >= 1 ? `${days} day${days === 1 ? '' : 's'}` : `${Math.round(hours)} hours`;
-
+function DataRow({ data, onClick }: { data: TrackerData; onClick: () => void }) {
+  const late = !data.sample && staleness(data.generatedAt).level !== 'ok';
   return (
-    <div className={`ig-banner is-stale ${level}`} role="alert">
-      <span className="ig-banner-dot" aria-hidden />
-      <span>
-        <strong>Tracking may have stopped</strong> — last successful pull was {age} ago. The most
-        likely cause is an expired Instagram session cookie. Check with{' '}
-        <code>./scripts/instagram-schedule.sh status</code>.
-      </span>
-    </div>
+    <section className="tk-section">
+      <Group flush>
+        <LinkRow
+          onClick={onClick}
+          value={
+            <Age of={data.generatedAt} late={late}>
+              {data.sample ? 'Sample' : timeAgo(data.generatedAt)}
+            </Age>
+          }
+        >
+          Data and Updates
+        </LinkRow>
+      </Group>
+    </section>
   );
-}
-
-function DayDetail({
-  bucket,
-  account,
-  onOpen,
-}: {
-  bucket: DayBucket;
-  account: string;
-  onOpen: (username: string) => void;
-}) {
-  return (
-    <div className="ig-day-detail">
-      {/* The columns scroll as their own row. The @handle below is positioned
-          against the section, and an overflow container would clip it. */}
-      <div className="ig-day-cols">
-        <div className="ig-col">
-          <div className="ig-col-head">
-            <span className="ig-col-title">Followed you</span>
-            <span className="ig-col-badge pos">{bucket.follows.length}</span>
-          </div>
-          {bucket.follows.length ? (
-            <ul className="ig-user-list">
-              {bucket.follows.map((e) => (
-                <UserRow key={`f-${e.username}`} event={e} onOpen={onOpen} />
-              ))}
-            </ul>
-          ) : (
-            <p className="ig-empty">No new followers this day.</p>
-          )}
-        </div>
-
-        <div className="ig-col">
-          <div className="ig-col-head">
-            <span className="ig-col-title">Unfollowed you</span>
-            <span className="ig-col-badge neg">{bucket.unfollows.length}</span>
-          </div>
-          {bucket.unfollows.length ? (
-            <ul className="ig-user-list">
-              {bucket.unfollows.map((e) => (
-                <UserRow key={`u-${e.username}`} event={e} onOpen={onOpen} />
-              ))}
-            </ul>
-          ) : (
-            <p className="ig-empty">Nobody unfollowed this day. 🎉</p>
-          )}
-        </div>
-
-        {bucket.outbound.length > 0 && (
-          <div className="ig-col ig-col-out">
-            <div className="ig-col-head">
-              <span className="ig-col-title">You did</span>
-              <span className="ig-col-badge out">{bucket.outbound.length}</span>
-            </div>
-            <ul className="ig-user-list">
-              {bucket.outbound.map((e) => (
-                <UserRow key={`o-${e.kind}-${e.username}`} event={e} onOpen={onOpen} />
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-      <span className="ig-day-detail-account" aria-hidden>
-        @{account}
-      </span>
-    </div>
-  );
-}
-
-function UserRow({
-  event,
-  onOpen,
-}: {
-  event: FollowEvent;
-  onOpen: (username: string) => void;
-}) {
-  return (
-    <li className="ig-user-row">
-      <span className={`ig-avatar ${event.dir === 'out' ? 'out' : event.kind}`} aria-hidden>
-        {event.username.slice(0, 1).toUpperCase()}
-      </span>
-      <button className="ig-user-name" onClick={() => onOpen(event.username)}>
-        {event.name ? (
-          <>
-            {event.name} <span className="ig-user-handle">@{event.username}</span>
-          </>
-        ) : (
-          `@${event.username}`
-        )}
-      </button>
-      <span className={`ig-user-tag ${event.dir === 'out' ? 'out' : event.kind}`}>
-        {event.dir === 'out'
-          ? `You ${event.kind === 'follow' ? 'followed' : 'unfollowed'}`
-          : event.kind === 'follow'
-            ? 'Followed'
-            : 'Unfollowed'}
-      </span>
-    </li>
-  );
-}
-
-function Arrow({ up }: { up: boolean }) {
-  return (
-    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden style={{ display: 'inline-block' }}>
-      <path d={up ? 'M6 2l4 5H2z' : 'M6 10L2 5h8z'} fill="currentColor" />
-    </svg>
-  );
-}
-
-function shortDate(key: string): string {
-  const [y, m, d] = key.split('-').map(Number);
-  const date = new Date(y, m - 1, d);
-  return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
