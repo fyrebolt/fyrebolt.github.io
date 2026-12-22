@@ -4,6 +4,7 @@ import { BannerPlayer } from '../player';
 import type { LoadedMedia } from '../player';
 import { transcodeToMp4, ensureFFmpeg } from '../ffmpeg';
 import type { BannerPosition, EditorConfig, FillMode, RatioKey } from '../types';
+import { useQuiet } from '../useQuiet';
 
 type MediaKind = 'video' | 'image' | null;
 
@@ -234,6 +235,7 @@ export default function EntranceBannerTool() {
   }, [mediaKind, duration, total, hold, name]);
 
   const busy = stage === 'recording' || stage === 'preparing' || stage === 'encoding';
+  useQuiet(playerRef, busy);
   const freezeFraction = duration > 0 ? freeze / 1000 / duration : 0;
   const playFraction = duration > 0 ? currentSec / duration : 0;
 
@@ -295,7 +297,7 @@ export default function EntranceBannerTool() {
               disabled={!mediaKind || busy}
               className="px-4 py-2 rounded-md bg-[var(--color-bg-elevated)] hover:bg-[var(--color-bg-surface)] disabled:opacity-40 text-sm font-medium"
             >
-              ▶ Play preview
+              Play preview
             </button>
             <button
               onClick={doExport}
@@ -310,7 +312,7 @@ export default function EntranceBannerTool() {
                 download={downloadName}
                 className="px-4 py-2 rounded-md border border-[var(--color-primary-green)] text-[var(--color-primary-green)] text-sm font-medium"
               >
-                ↓ Save {downloadName.endsWith('.mp4') ? 'MP4' : 'WebM'}
+                Save {downloadName.endsWith('.mp4') ? 'MP4' : 'WebM'}
               </a>
             )}
             <label className="ml-auto flex items-center gap-2 text-xs text-[var(--color-text-secondary)]">

@@ -26,6 +26,7 @@ import type {
 import MultiTrackTimeline from '../captions/MultiTrackTimeline';
 import { transcodeToMp4, ensureFFmpeg } from '../ffmpeg';
 import type { FillMode, RatioKey } from '../types';
+import { useQuiet } from '../useQuiet';
 
 type MediaKind = 'video' | 'image' | null;
 type ExportStage = 'idle' | 'recording' | 'preparing' | 'encoding' | 'done' | 'error';
@@ -356,6 +357,7 @@ export default function CaptionsTool() {
 
   // ---- export ----
   const busy = stage === 'recording' || stage === 'preparing' || stage === 'encoding';
+  useQuiet(playerRef, busy);
 
   const doExport = useCallback(async () => {
     const player = playerRef.current;
@@ -485,7 +487,7 @@ export default function CaptionsTool() {
               disabled={!mediaKind || busy}
               className="px-4 py-2 rounded-md bg-[var(--color-bg-elevated)] hover:bg-[var(--color-bg-surface)] disabled:opacity-40 text-sm font-medium"
             >
-              ▶ Play preview
+              Play preview
             </button>
             <button
               onClick={addBoil}
@@ -514,7 +516,7 @@ export default function CaptionsTool() {
                 download={downloadName}
                 className="px-4 py-2 rounded-md border border-[var(--color-primary-green)] text-[var(--color-primary-green)] text-sm font-medium"
               >
-                ↓ Save {downloadName.endsWith('.mp4') ? 'MP4' : 'WebM'}
+                Save {downloadName.endsWith('.mp4') ? 'MP4' : 'WebM'}
               </a>
             )}
           </div>

@@ -21,7 +21,7 @@ interface Props {
 /**
  * Standalone freehand drawing pad. Captures each pen-down→pen-up as one stroke
  * (with the current pen's colour / width / smoothness), renders live, and can
- * replay the timing-normalised animation in isolation via the ▶ Replay button.
+ * replay the timing-normalised animation in isolation via the Replay button.
  */
 export default function SketchPad({ strokes, padAspect, editable, pen, onCommitStroke, animationDur, tracer }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -159,7 +159,7 @@ export default function SketchPad({ strokes, padAspect, editable, pen, onCommitS
           disabled={strokes.length === 0}
           className="px-3 py-1.5 rounded-md bg-[var(--color-bg-elevated)] hover:bg-[var(--color-bg-surface)] disabled:opacity-40 text-xs font-medium"
         >
-          ▶ Replay
+          Replay
         </button>
       </div>
     </div>

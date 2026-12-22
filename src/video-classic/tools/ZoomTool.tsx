@@ -9,6 +9,7 @@ import type { ZoomKeyframe, ZoomRect } from '../zoom/types';
 import { outputSizeFor } from '../render';
 import { transcodeToMp4, ensureFFmpeg } from '../ffmpeg';
 import type { RatioKey } from '../types';
+import { useQuiet } from '../useQuiet';
 
 type MediaKind = 'video' | 'image' | null;
 type ExportStage = 'idle' | 'recording' | 'preparing' | 'encoding' | 'done' | 'error';
@@ -214,6 +215,7 @@ export default function ZoomTool() {
   }, []);
 
   const busy = stage === 'recording' || stage === 'preparing' || stage === 'encoding';
+  useQuiet(playerRef, busy);
 
   const doExport = useCallback(async () => {
     const player = playerRef.current;
@@ -317,7 +319,7 @@ export default function ZoomTool() {
 
           <div className="flex flex-wrap items-center gap-2 mt-3">
             <button onClick={play} disabled={!mediaKind || busy} className="px-4 py-2 rounded-md bg-[var(--color-bg-elevated)] hover:bg-[var(--color-bg-surface)] disabled:opacity-40 text-sm font-medium">
-              ▶ Play preview
+              Play preview
             </button>
             <button onClick={addZoom} disabled={!mediaKind || busy} className="px-4 py-2 rounded-md bg-[var(--color-bg-elevated)] hover:bg-[var(--color-bg-surface)] disabled:opacity-40 text-sm font-medium">
               + Zoom in
@@ -330,7 +332,7 @@ export default function ZoomTool() {
             </button>
             {downloadUrl && (
               <a href={downloadUrl} download={downloadName} className="px-4 py-2 rounded-md border border-[var(--color-primary-green)] text-[var(--color-primary-green)] text-sm font-medium">
-                ↓ Save {downloadName.endsWith('.mp4') ? 'MP4' : 'WebM'}
+                Save {downloadName.endsWith('.mp4') ? 'MP4' : 'WebM'}
               </a>
             )}
           </div>
