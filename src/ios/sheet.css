@@ -9,7 +9,7 @@
   background: rgba(0, 0, 0, 0.26);
   animation: sheet-dim 0.3s ease both;
 }
-:root[data-theme='dark'] .sheet-veil {
+:is(:root[data-theme='dark'], .always-dark) .sheet-veil {
   background: rgba(0, 0, 0, 0.52);
 }
 .sheet-veil[data-leaving] {
@@ -23,16 +23,14 @@
   flex-direction: column;
   overflow: hidden;
   border-radius: 34px;
-  background: var(--color-bg-primary);
+  --color-bg-primary: var(--color-sheet);
+  --color-bg-surface: var(--color-sheet-group);
+  background: var(--color-sheet);
   box-shadow: var(--shadow-3);
   outline: none;
   translate: 0 var(--pull, 0px);
   transition: translate 0.4s var(--ease-spring);
   animation: sheet-in 0.5s var(--ease-spring);
-}
-:root[data-theme='dark'] .sheet {
-  --color-bg-primary: #1c1c1e;
-  --color-bg-surface: #2c2c2e;
 }
 .sheet[data-wide] {
   width: min(660px, 100%);

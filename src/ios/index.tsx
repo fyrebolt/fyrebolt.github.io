@@ -137,8 +137,18 @@ export function Switch({
   );
 }
 
-export function Slider(props: InputHTMLAttributes<HTMLInputElement>) {
-  return <input type="range" {...props} className={`ios-slider ${props.className ?? ''}`} />;
+export function Slider({ className = '', style, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+  const [min, max] = [Number(rest.min ?? 0), Number(rest.max ?? 100)];
+  // Where the thumb is, allowing for it stopping at the ends and not half off them.
+  const at = (Number(rest.value ?? min) - min) / Math.max(1e-9, max - min);
+  return (
+    <input
+      type="range"
+      {...rest}
+      className={`ios-slider ${className}`}
+      style={{ '--at': `calc(12px + ${at.toFixed(4)} * (100% - 24px))`, ...style } as CSSProperties}
+    />
+  );
 }
 
 /** iOS segmented control. */
