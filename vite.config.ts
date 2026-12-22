@@ -1,11 +1,39 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { summarizeFollowers } from './src/home/followers.ts'
+
+/**
+ * `virtual:follower-summary` — a few hundred bytes out of the tracker's data
+ * file, for the Home Screen's Instagram widget. Rebuilt whenever the site is,
+ * which is whenever the daily pull commits a new reading.
+ */
+function followerSummary(): Plugin {
+  const id = 'virtual:follower-summary'
+  const file = resolve(__dirname, 'public/instagram/history.json')
+  return {
+    name: 'follower-summary',
+    resolveId: (source) => (source === id ? `\0${id}` : null),
+    load(source) {
+      if (source !== `\0${id}`) return null
+      this.addWatchFile(file)
+      let summary = null
+      try {
+        summary = summarizeFollowers(JSON.parse(readFileSync(file, 'utf8')))
+      } catch (err) {
+        // No history yet: the widget just invites you in instead.
+        this.warn(`No follower summary: ${String(err)}`)
+      }
+      return `export default ${JSON.stringify(summary)}`
+    },
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), followerSummary()],
   base: '/',
   // ffmpeg.wasm spawns a worker via import.meta.url; keep esbuild from
   // pre-bundling it so that worker URL resolves correctly.
