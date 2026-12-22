@@ -36,6 +36,224 @@
   color: var(--color-text-secondary);
 }
 
+/* Profile */
+.w-profile {
+  padding: calc(15 * var(--u)) calc(16 * var(--u));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.w-profile-who {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+}
+.w-avatar {
+  flex: none;
+  width: calc(54 * var(--u));
+  height: calc(54 * var(--u));
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(#a9b4cc, #7682a0);
+  color: #fff;
+  font-size: calc(21 * var(--u));
+  font-weight: 600;
+}
+.w-profile h1 {
+  font-size: calc(21.5 * var(--u));
+  font-weight: 700;
+  letter-spacing: -0.018em;
+  line-height: 1.15;
+}
+.w-profile p {
+  margin-top: calc(2 * var(--u));
+  color: var(--color-text-secondary);
+  font-size: calc(13.5 * var(--u));
+}
+.w-profile-links {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: calc(7 * var(--u));
+}
+.w-profile-links a {
+  height: calc(31 * var(--u));
+  display: grid;
+  place-items: center;
+  border-radius: 99px;
+  background: var(--color-fill);
+  color: var(--color-accent);
+  font-size: calc(13.5 * var(--u));
+  font-weight: 600;
+  transition: background-color 0.15s ease;
+}
+.w-profile-links a:hover {
+  background: var(--color-fill-strong);
+}
+
+/* Clock */
+.widget[data-widget='clock'] {
+  background: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.3));
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+}
+.w-clock {
+  display: grid;
+  place-items: center;
+}
+.w-clock svg {
+  width: auto;
+  height: 90%;
+}
+.w-clock-face {
+  fill: var(--clock-face);
+}
+.w-clock-tick {
+  stroke: var(--clock-ink);
+  stroke-opacity: 0.32;
+  stroke-width: 0.8;
+  stroke-linecap: round;
+}
+.w-clock-tick.major {
+  stroke-opacity: 0.9;
+  stroke-width: 1.1;
+}
+.w-clock-numeral {
+  fill: var(--clock-ink);
+  font-size: 10.6px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.w-clock-stem {
+  stroke: var(--clock-ink);
+  stroke-width: 1.7;
+}
+.w-clock-hand {
+  stroke: var(--clock-ink);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.w-clock-hub {
+  fill: var(--clock-ink);
+}
+.w-clock-second {
+  stroke: #ff9500;
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+.w-clock-pin {
+  fill: #ff9500;
+}
+.w-clock-eye {
+  fill: var(--clock-face);
+}
+
+/* Calendar */
+.w-calendar {
+  padding: calc(12 * var(--u)) calc(11 * var(--u)) calc(9 * var(--u));
+  display: flex;
+  flex-direction: column;
+}
+.w-calendar h2 {
+  padding-left: calc(4 * var(--u));
+  color: #ff3b30;
+  font-size: calc(11.5 * var(--u));
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+.w-calendar-grid {
+  flex: 1;
+  margin-top: calc(3 * var(--u));
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  align-items: center;
+  justify-items: center;
+  font-size: calc(9.6 * var(--u));
+  font-weight: 600;
+  line-height: 1;
+}
+.w-calendar-grid span {
+  display: grid;
+  place-items: center;
+  width: calc(15.5 * var(--u));
+  height: calc(15.5 * var(--u));
+}
+.w-calendar-grid .head,
+.w-calendar-grid [data-weekend] {
+  color: var(--color-text-muted);
+}
+.w-calendar-grid .head {
+  font-size: calc(8.6 * var(--u));
+}
+.w-calendar-grid [data-today] {
+  border-radius: 50%;
+  background: #ff3b30;
+  color: #fff;
+}
+
+/* Today */
+.w-today {
+  position: relative;
+  display: block;
+  color: #fff;
+}
+.widget .w-today {
+  color: #fff;
+}
+.scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.w-today::after {
+  content: '';
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(transparent, rgba(5, 7, 18, 0.72) 62%);
+}
+.w-today-text {
+  position: absolute;
+  z-index: 1;
+  left: calc(18 * var(--u));
+  right: calc(88 * var(--u));
+  bottom: calc(17 * var(--u));
+  display: flex;
+  flex-direction: column;
+  font-size: calc(13.5 * var(--u));
+  color: rgba(255, 255, 255, 0.82);
+}
+.w-today .w-label {
+  color: rgba(255, 255, 255, 0.72);
+}
+.w-today strong {
+  color: #fff;
+  font-size: calc(25 * var(--u));
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.18;
+}
+.w-today-play {
+  position: absolute;
+  z-index: 1;
+  right: calc(17 * var(--u));
+  bottom: calc(19 * var(--u));
+  height: calc(31 * var(--u));
+  padding: 0 calc(17 * var(--u));
+  display: grid;
+  place-items: center;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #fff;
+  font-size: calc(14 * var(--u));
+  font-weight: 700;
+}
+
 /* Instagram */
 .w-instagram {
   --ig-line: #d6336c;
@@ -114,4 +332,285 @@
   color: var(--color-text-muted);
   font-size: calc(10.5 * var(--u));
   font-weight: 500;
+}
+
+/* Tips */
+.w-tips {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: calc(15 * var(--u));
+  padding: calc(14 * var(--u)) calc(16 * var(--u));
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.w-tips-text {
+  display: flex;
+  flex-direction: column;
+  gap: calc(1.5 * var(--u));
+  color: var(--color-text-secondary);
+  font-size: calc(12.5 * var(--u));
+  line-height: 1.3;
+  animation: fade-in 0.4s ease both;
+}
+.w-tips-text .w-label {
+  color: #c98a00;
+}
+.w-tips-text strong {
+  color: var(--color-text-primary);
+  font-size: calc(16 * var(--u));
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.w-tips-dots {
+  position: absolute;
+  top: calc(17 * var(--u));
+  right: calc(16 * var(--u));
+  display: flex;
+  gap: calc(4 * var(--u));
+}
+.w-tips-dots i {
+  width: calc(5 * var(--u));
+  height: calc(5 * var(--u));
+  border-radius: 50%;
+  background: var(--color-text-muted);
+  opacity: 0.4;
+}
+.w-tips-dots i[data-on] {
+  opacity: 1;
+}
+
+/* A thumbnail iPad and a fingertip, acting out the gesture. */
+.demo {
+  position: relative;
+  width: calc(112 * var(--u));
+  height: calc(80 * var(--u));
+}
+.demo-screen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: calc(9 * var(--u));
+  background: linear-gradient(140deg, #3d6fd9, #2aa5d8);
+  box-shadow: 0 0 0 calc(3.5 * var(--u)) #17181b;
+}
+.demo-card {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(7 * var(--u));
+  background: #fff;
+}
+.demo-card.back,
+.demo-card.prev {
+  background: #ffd9a0;
+  opacity: 0;
+}
+.demo-card.prev {
+  background: #cfe0ff;
+}
+.demo-bar {
+  position: absolute;
+  left: 34%;
+  right: 34%;
+  bottom: calc(3.5 * var(--u));
+  height: calc(2.5 * var(--u));
+  border-radius: 9px;
+  background: #1c1c1e;
+}
+.demo-finger {
+  position: absolute;
+  left: 50%;
+  bottom: calc(-5 * var(--u));
+  width: calc(19 * var(--u));
+  height: calc(19 * var(--u));
+  margin-left: calc(-9.5 * var(--u));
+  border-radius: 50%;
+  background: rgba(60, 64, 78, 0.42);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+}
+.demo[data-demo='home'] .demo-card.front {
+  animation: demo-home-card 3.4s infinite;
+}
+.demo[data-demo='home'] .demo-finger {
+  animation: demo-home-finger 3.4s infinite;
+}
+.demo[data-demo='switch'] .demo-card.front {
+  animation: demo-switch-card 3.4s infinite;
+}
+.demo[data-demo='switch'] .demo-card.prev {
+  animation: demo-switch-prev 3.4s infinite;
+}
+.demo[data-demo='switch'] .demo-finger {
+  animation: demo-switch-finger 3.4s infinite;
+}
+.demo[data-demo='slide'] .demo-card.front {
+  animation: demo-slide-card 3.4s infinite;
+}
+.demo[data-demo='slide'] .demo-card.prev {
+  opacity: 1;
+  animation: demo-slide-prev 3.4s infinite;
+}
+.demo[data-demo='slide'] .demo-finger {
+  animation: demo-slide-finger 3.4s infinite;
+}
+@keyframes demo-home-card {
+  0%,
+  22% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  46%,
+  84% {
+    transform: translateY(-14%) scale(0.12);
+    opacity: 0;
+  }
+  85%,
+  92% {
+    transform: none;
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes demo-home-finger {
+  0% {
+    opacity: 0;
+    scale: 1.5;
+  }
+  12%,
+  22% {
+    opacity: 1;
+    scale: 1;
+    transform: none;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-290%);
+  }
+  50%,
+  100% {
+    opacity: 0;
+    transform: translateY(-330%);
+  }
+}
+@keyframes demo-switch-card {
+  0%,
+  20% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  46%,
+  82% {
+    transform: translate(17%, -4%) scale(0.5);
+  }
+  98%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes demo-switch-prev {
+  0%,
+  30% {
+    transform: translate(-110%, -4%) scale(0.5);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  54%,
+  82% {
+    transform: translate(-39%, -4%) scale(0.5);
+    opacity: 1;
+  }
+  98%,
+  100% {
+    transform: translate(-110%, -4%) scale(0.5);
+    opacity: 0;
+  }
+}
+@keyframes demo-switch-finger {
+  0% {
+    opacity: 0;
+    scale: 1.5;
+  }
+  10%,
+  20% {
+    opacity: 1;
+    scale: 1;
+    transform: none;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  42%,
+  70% {
+    opacity: 1;
+    scale: 1;
+    transform: translateY(-190%);
+  }
+  80%,
+  100% {
+    opacity: 0;
+    scale: 1.4;
+    transform: translateY(-190%);
+  }
+}
+@keyframes demo-slide-card {
+  0%,
+  20% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  48%,
+  88% {
+    transform: translateX(108%);
+    opacity: 1;
+  }
+  89%,
+  92% {
+    transform: none;
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes demo-slide-prev {
+  0%,
+  20% {
+    transform: translateX(-108%);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  48%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes demo-slide-finger {
+  0% {
+    opacity: 0;
+    scale: 1.5;
+    transform: translateX(-120%);
+  }
+  10%,
+  20% {
+    opacity: 1;
+    scale: 1;
+    transform: translateX(-120%);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1);
+  }
+  42% {
+    opacity: 1;
+    transform: translateX(150%);
+  }
+  52%,
+  100% {
+    opacity: 0;
+    transform: translateX(190%);
+  }
 }
