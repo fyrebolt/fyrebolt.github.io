@@ -100,8 +100,7 @@ export default function Springboard({
                     className={item.kind === 'app' ? 'cell' : 'cell cell-widget'}
                     style={{
                       gridArea: `${row + 1} / ${col + 1} / span ${h} / span ${w}`,
-                      width: item.kind === 'widget' ? w * grid.pitchX - grid.insetX : undefined,
-                      height: item.kind === 'widget' ? h * grid.pitchY - grid.insetY : undefined,
+                      ...(item.kind === 'widget' && widgetSize(item.id, w, h, grid)),
                     }}
                   >
                     {item.kind === 'app' ? (
@@ -137,6 +136,14 @@ export default function Springboard({
       </div>
     </>
   );
+}
+
+/** What is left of its cells once the gaps around it are taken off. */
+function widgetSize(id: string, w: number, h: number, grid: HomeGrid): CSSProperties {
+  const width = w * grid.pitchX - grid.insetX;
+  const height = h * grid.pitchY - grid.insetY;
+  // A small one is square, however tall the rows of this phone happen to be.
+  return { width, height: WIDGETS[id].size === 's' ? Math.min(width, height) : height };
 }
 
 function WidgetFrame({ id }: { id: string }) {

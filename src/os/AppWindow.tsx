@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import Spinner from '../ios/Spinner';
 import { AppArtwork } from './AppArt';
 import { appById, type AppDef } from './apps';
 import { AppContext, useOS } from './hooks';
@@ -114,7 +115,11 @@ function AppBody({ app }: { app: AppDef }) {
       />
     );
   }
-  return <div className="app-splash" aria-label={`Opening ${app.label}`} role="status" />;
+  return (
+    <div className="app-splash">
+      <Spinner size={34} label={`Opening ${app.label}`} />
+    </div>
+  );
 }
 
 function Trouble({

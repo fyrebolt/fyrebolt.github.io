@@ -36,7 +36,7 @@ export interface GridInput {
 }
 
 /** Room the Dock and the page dots need along the bottom, in points. */
-const FOOT = { ipad: 147.5, phone: 134 };
+const FOOT = { ipad: 147.5, phone: 145 };
 
 /**
  * The grid for a display. On an iPad it is 24 cells — six across in landscape,

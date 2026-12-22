@@ -1,14 +1,19 @@
 import summary from 'virtual:follower-summary';
 import AppArt from '../../os/AppArt';
+import { useNow } from '../../os/hooks';
 
 const W = 260;
 const H = 56;
+
+/** Older than this, in days, and a count should say when it is from. */
+const STALE = 14;
 
 /**
  * Follower count, how it has moved lately, and the shape of the whole history.
  * The full chart — with dates, and names — is one tap away.
  */
 export default function InstagramWidget() {
+  const now = useNow();
   if (!summary) {
     return (
       <a className="w-instagram" href="/instagram/">
@@ -24,17 +29,20 @@ export default function InstagramWidget() {
   }));
   const line = points.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('');
   const end = points[points.length - 1];
+  const counted = new Date(summary.asOf);
+  const old = now.getTime() - counted.getTime() > STALE * 86_400_000;
+  const when = counted.toLocaleDateString([], { month: 'short', day: 'numeric' });
 
   return (
     <a
       className="w-instagram"
       href="/instagram/"
-      aria-label={`Instagram: ${followers.toLocaleString()} followers${
-        delta === null ? '' : `, ${signed(delta)} in the last ${days} days`
+      aria-label={`Instagram: ${followers.toLocaleString()} followers${old ? ` on ${when}` : ''}${
+        delta === null ? '' : `, ${signed(delta)} in ${days} days`
       }`}
     >
       <span className="w-instagram-head">
-        <span className="w-label">Followers</span>
+        <span className="w-label">Followers{old && <i> on {when}</i>}</span>
         <span className="w-mini-icon">
           <AppArt id="instagram" />
         </span>

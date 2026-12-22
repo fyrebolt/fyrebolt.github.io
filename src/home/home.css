@@ -332,12 +332,22 @@
   gap: 13%;
 }
 .screen[data-compact] .library {
-  padding: calc(var(--status) + 14px) 20px calc(130 * var(--u));
+  padding: calc(var(--status) + 24px) 20px 64px;
 }
 .screen[data-compact] .library-grid {
+  width: 100%;
   grid-template-columns: repeat(auto-fit, calc(160 * var(--u)));
   gap: 38px 22px;
   margin: 24px 0 auto;
+}
+/* A phone needs the room, so there it has the screen to itself. */
+.screen[data-compact] :is(.dock-bar, .dots) {
+  transition: translate 0.45s var(--ease-spring), opacity 0.2s ease;
+}
+.screen[data-compact][data-library] :is(.dock-bar, .dots) {
+  translate: 0 calc(140 * var(--u));
+  opacity: 0;
+  pointer-events: none;
 }
 .screen[data-compact] .folder-box {
   padding: calc(16 * var(--u));
@@ -351,6 +361,7 @@
 
 /* ===== Widgets ===== */
 .widget {
+  container: widget / size;
   width: 100%;
   height: 100%;
   overflow: hidden;
@@ -418,6 +429,34 @@
   color: var(--color-text-secondary);
   font-size: calc(13.5 * var(--u));
 }
+.w-profile-hello {
+  display: none;
+}
+/* A phone's widgets are taller for their width, some more than others. */
+@container widget (aspect-ratio < 1.79) {
+  .w-profile .w-profile-hello {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    margin: 0;
+    color: var(--color-text-primary);
+    line-height: 1.36;
+  }
+}
+@container widget (1.79 <= aspect-ratio < 2.15) {
+  .w-avatar {
+    width: calc(64 * var(--u));
+    height: calc(64 * var(--u));
+    font-size: calc(25 * var(--u));
+  }
+  .w-profile h1 {
+    font-size: calc(24 * var(--u));
+  }
+  .w-profile p {
+    font-size: calc(15 * var(--u));
+  }
+}
 .w-profile-links {
   display: grid;
   grid-auto-flow: column;
@@ -450,8 +489,8 @@
   place-items: center;
 }
 .w-clock svg {
-  width: auto;
-  height: 90%;
+  width: 90cqmin;
+  height: 90cqmin;
 }
 .w-clock-face {
   fill: var(--clock-face);
@@ -672,10 +711,15 @@
   background: var(--ig-line);
   box-shadow: 0 0 0 2px var(--widget);
 }
+.w-instagram-head i {
+  color: var(--color-text-muted);
+  font-style: normal;
+  font-weight: 500;
+}
 .w-instagram-plot small {
   position: absolute;
   left: 0;
-  bottom: calc(14 * var(--u));
+  bottom: 27%;
   color: var(--color-text-muted);
   font-size: calc(10.5 * var(--u));
   font-weight: 500;
