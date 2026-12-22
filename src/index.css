@@ -16,7 +16,8 @@
 
 /* ===== Design tokens =====
    Apple's system palette. Light here, dark below under [data-theme='dark'];
-   settings.ts decides which. An app that sticks to these gets both for free. */
+   settings.ts decides which. An app that sticks to these gets both for free,
+   and one that is always dark (.always-dark, on its window) gets that one. */
 @theme {
   --font-sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial,
     sans-serif;
@@ -47,6 +48,9 @@
   --color-bg-surface: #ffffff;
   --color-bg-elevated: #ffffff;
   --color-segment: #ffffff;
+  /* A sheet stands on top of all that, so in the dark it has to be lighter. */
+  --color-sheet: #f2f2f7;
+  --color-sheet-group: #ffffff;
 
   /* Fills, for things that sit on any of those. */
   --color-fill: rgba(118, 118, 128, 0.12);
@@ -98,7 +102,8 @@
   --clock-ink: #111113;
 }
 
-:root[data-theme='dark'] {
+:root[data-theme='dark'],
+.always-dark {
   color-scheme: dark;
 
   --color-accent: #0a84ff;
@@ -120,6 +125,8 @@
   --color-bg-surface: #1c1c1e;
   --color-bg-elevated: #2c2c2e;
   --color-segment: #636366;
+  --color-sheet: #1c1c1e;
+  --color-sheet-group: #2c2c2e;
 
   --color-fill: rgba(118, 118, 128, 0.26);
   --color-fill-strong: rgba(118, 118, 128, 0.4);
@@ -148,6 +155,9 @@
   --widget: #1c1c1e;
   --clock-face: #1c1c1e;
   --clock-ink: #f5f5f7;
+}
+.always-dark {
+  color: var(--color-text-primary);
 }
 
 /* ===== Base ===== */
@@ -365,6 +375,51 @@ body {
   box-shadow: 0 0 0 3px var(--color-focus);
 }
 
+/* The way back, at the left end of a bar. */
+.nav-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  margin-left: -9px;
+  padding: 0 12px 0 5px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--color-accent);
+  font-size: 17px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.nav-back:hover {
+  background: var(--color-fill);
+}
+.nav-back:active {
+  opacity: 0.5;
+}
+
+/* A button that is only a picture, in a bar or in the corner of a sheet. */
+.nav-icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-accent);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.nav-icon:hover {
+  background: var(--color-fill);
+}
+.nav-icon:active {
+  opacity: 0.5;
+}
+
 /* Search: a capsule with a glass in it. */
 .ios-search {
   min-width: 0;
@@ -444,7 +499,11 @@ body {
 .ios-slider::-webkit-slider-runnable-track {
   height: 5px;
   border-radius: 99px;
-  background: var(--color-fill-strong);
+  background: linear-gradient(
+    to right,
+    var(--color-accent) var(--at, 0%),
+    var(--color-fill-strong) var(--at, 0%)
+  );
 }
 .ios-slider::-moz-range-track {
   height: 5px;

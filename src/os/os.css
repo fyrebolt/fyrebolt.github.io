@@ -17,7 +17,7 @@ body {
   inset: 0;
   display: grid;
   place-items: center;
-  overflow: hidden;
+  overflow: clip;
   background: var(--desk);
 }
 .desk[data-mode='bleed'] {
@@ -82,12 +82,14 @@ body {
   right: calc(var(--bezel) / 2 - 4.4 * var(--u));
 }
 
-/* ===== Display ===== */
+/* ===== Display =====
+   `clip`, here and in everything else that is only a window onto something bigger:
+   `hidden` can still be scrolled by the browser, to show whatever has the focus. */
 .screen {
   position: relative;
   width: var(--sw);
   height: var(--sh);
-  overflow: hidden;
+  overflow: clip;
   isolation: isolate;
   contain: strict;
   border-radius: var(--r-screen);
@@ -275,7 +277,7 @@ body {
 }
 .win-frame {
   position: relative;
-  overflow: hidden;
+  overflow: clip;
   contain: strict;
 }
 /* The app is always laid out at full size and scaled to fit the frame, so

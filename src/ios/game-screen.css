@@ -6,7 +6,7 @@
   --top: calc(var(--status) + 8px);
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  overflow: clip;
   isolation: isolate;
   color: #f3f5fb;
   font-family: var(--font-rounded);
