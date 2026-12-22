@@ -92,6 +92,9 @@ body {
   overflow: clip;
   isolation: isolate;
   contain: strict;
+  /* Drawn as one picture before its corners are cut, or anything on it that blurs
+     what is behind picks up the black of the bezel there. */
+  will-change: opacity;
   border-radius: var(--r-screen);
   background: #000;
   color: var(--color-text-primary);
@@ -312,8 +315,8 @@ body {
 .screen[data-moving] .win,
 .screen[data-moving] .win-content,
 .screen[data-moving] .win-cover,
-.screen[data-moving] .home,
-.screen[data-moving] .dock {
+.screen:is([data-moving], [data-receding]) .home,
+.screen:is([data-moving], [data-receding]) .dock {
   will-change: transform, opacity;
 }
 .screen[data-view='switcher'] .win-frame {

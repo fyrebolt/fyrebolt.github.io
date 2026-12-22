@@ -23,6 +23,9 @@ import { CLOSE, OPEN, SETTLE, Spring, TRACK, type SpringParams } from './spring.
 
 export type View = 'home' | 'app' | 'switcher';
 
+/** What can be drawn down over any of those. */
+export type Panel = 'control' | 'search';
+
 export interface OSState {
   /** What has the screen. */
   view: View;
@@ -38,6 +41,8 @@ export interface OSState {
   dragging: boolean;
   /** The Dock has been pulled up over an app. */
   dockUp: boolean;
+  /** Control Center or Search, while either is up. */
+  panel: Panel | null;
   /** The app whose link opened this one, for the way back in the status bar. */
   returnTo: string | null;
   /** Bumped whenever an app's code arrives (or fails to). */
@@ -194,6 +199,7 @@ export class Stage {
     moving: false,
     dragging: false,
     dockUp: false,
+    panel: null,
     returnTo: null,
     loads: 0,
   };
@@ -210,6 +216,8 @@ export class Stage {
   private dock = new Spring(1, 0.002);
   /** How far the switcher is scrolled back from the newest app. */
   private scroll = new Spring(0);
+  /** How far Search has been drawn down, 0 to 1. The Home Screen makes way for it. */
+  private under = 0;
 
   private raf = 0;
   private last = 0;
@@ -437,12 +445,13 @@ export class Stage {
   ) {
     const app = appById(id);
     if (!app) return;
-    const { view, front: before, dockUp } = this.state;
+    const { view, front: before, dockUp, panel } = this.state;
     void this.load(id);
     this.pan = null;
     this.card = null;
 
     if (view === 'app' && before === id) {
+      this.closePanel();
       this.settleApp();
       if (history && url && url !== currentUrl()) navigate(url);
       return;
@@ -480,6 +489,7 @@ export class Stage {
         running: [...running.filter((r) => r !== id), id],
         dragging: false,
         dockUp: false,
+        panel: null,
         returnTo: beside ? before : null,
         moving: true,
       },
@@ -487,8 +497,14 @@ export class Stage {
     );
     if (history) navigate(goTo);
     win.leaving = null;
-    this.overDock = (dockUp || view === 'switcher') && !beside && !zooming;
+    this.overDock = (dockUp || panel !== null || view === 'switcher') && !beside && !zooming;
     this.dockLifted = zooming;
+    // Search has it out of sight already. Without this it would come back into
+    // view as Search leaves, only to go again.
+    if (this.under > 0.5) {
+      this.home.jump(0);
+      this.dock.jump(0);
+    }
 
     if (!animate || document.visibilityState === 'hidden') {
       win.jump(full);
@@ -503,7 +519,7 @@ export class Stage {
 
     if (reducedMotion()) {
       if (!win.shown) {
-        win.origin = this.findIcon(id, from)?.el ?? null;
+        win.origin = panel ? null : (this.findIcon(id, from)?.el ?? null);
         win.alpha.jump(0);
       }
       win.jump(full);
@@ -522,8 +538,9 @@ export class Stage {
     } else {
       if (!win.shown) {
         const icon = this.findIcon(id, from);
-        win.origin = icon?.el ?? null;
-        this.blank(win, win.origin);
+        // One on a panel will be gone by the time there is a way back to it.
+        win.origin = panel ? null : (icon?.el ?? null);
+        this.blank(win, icon?.el ?? null);
         win.jump(icon?.rect ?? { ...full, w: full.w * 0.4, h: full.h * 0.4, r: 24 });
         win.cover.jump(icon ? 1 : 0);
         win.alpha.jump(icon ? 1 : 0);
@@ -581,7 +598,7 @@ export class Stage {
       this.fadeCards();
       this.home.to(1, SETTLE);
       this.dock.to(1, SETTLE);
-      this.set({ dragging: false });
+      this.set({ dragging: false, panel: null });
       this.wake();
       return;
     }
@@ -590,7 +607,14 @@ export class Stage {
     const win = view === 'app' && front ? this.wins.get(front) : undefined;
     this.overDock = false;
     this.dockLifted = false;
-    this.set({ view: 'home', dragging: false, dockUp: false, returnTo: null, moving: true });
+    this.set({
+      view: 'home',
+      dragging: false,
+      dockUp: false,
+      panel: null,
+      returnTo: null,
+      moving: true,
+    });
     if (history) navigate('/');
 
     this.fadeCards(win);
@@ -638,7 +662,14 @@ export class Stage {
     this.commitRecency();
     this.scroll.jump(0);
     const wasHome = view === 'home';
-    this.set({ view: 'switcher', dragging: false, dockUp: false, returnTo: null, moving: true });
+    this.set({
+      view: 'switcher',
+      dragging: false,
+      dockUp: false,
+      panel: null,
+      returnTo: null,
+      moving: true,
+    });
     const reduced = reducedMotion();
     for (const id of running) {
       const win = this.wins.get(id);
@@ -1008,6 +1039,30 @@ export class Stage {
     if (this.state.dockUp) this.settleApp(false);
   }
 
+  // --- Panels ---------------------------------------------------------------
+
+  /** Synchronously, so that a key pressed to open Search can be typed into it. */
+  openPanel(panel: Panel) {
+    this.dismissDock();
+    this.set({ panel }, true);
+    this.paint();
+  }
+
+  closePanel() {
+    if (!this.state.panel) return;
+    this.set({ panel: null });
+    this.paint();
+  }
+
+  /** Search has been drawn this far down over whatever is on the screen. */
+  recede = (p: number) => {
+    const under = clamp(p, 0, 1);
+    if (under === this.under) return;
+    this.under = under;
+    this.layers?.screen.toggleAttribute('data-receding', under > 0 && under < 1);
+    this.paint();
+  };
+
   // --- Window bookkeeping ---------------------------------------------------
 
   private reveal(win: Win) {
@@ -1142,13 +1197,17 @@ export class Stage {
   private paint() {
     const layers = this.layers;
     if (!layers) return;
-    const h = clamp(this.home.value, 0, 1);
-    layers.home.style.opacity = h.toFixed(3);
+    const { under } = this;
+    // Search comes down onto the icons, so they are gone before it gets there.
+    const clear = 1 - smooth(under, 0, 0.7);
+    const h = clamp(this.home.value, 0, 1) * (1 - under);
+    const seen = clamp(this.home.value, 0, 1) * clear;
+    layers.home.style.opacity = seen.toFixed(3);
     layers.home.style.transform =
       this.still || (this.home.settled && h === 1)
         ? 'none'
-        : `scale(${(0.9 + 0.1 * this.home.value).toFixed(4)})`;
-    layers.home.style.visibility = h < 0.004 ? 'hidden' : 'visible';
+        : `scale(${((0.9 + 0.1 * this.home.value) * (1 - 0.06 * under)).toFixed(4)})`;
+    layers.home.style.visibility = seen < 0.004 ? 'hidden' : 'visible';
     // Once an app fills the screen there is nothing to see behind it, and
     // whatever is there shows through the soft edge of the rounded corners.
     const { view, front } = this.state;
@@ -1162,12 +1221,14 @@ export class Stage {
       this.dock.settled && d === 1
         ? 'none'
         : `translate3d(0, ${((1 - d) * this.dockTravel()).toFixed(2)}px, 0)`;
-    layers.dock.style.visibility = d < 0.004 ? 'hidden' : 'visible';
+    layers.dock.style.opacity = clear.toFixed(3);
+    layers.dock.style.visibility = d < 0.004 || clear < 0.004 ? 'hidden' : 'visible';
 
     for (const win of this.wins.values()) if (win.shown) this.paintWindow(win);
 
+    // Whatever the clock is on top of: the wallpaper and the panels are dark.
     const covering = view === 'app' && !!win && win.h.value > this.metrics.height * 0.93;
-    const tone = covering ? (appById(front)?.statusBar ?? 'app') : 'light';
+    const tone = covering && !this.state.panel ? (appById(front)?.statusBar ?? 'app') : 'light';
     if (layers.screen.dataset.tone !== tone) layers.screen.dataset.tone = tone;
   }
 
