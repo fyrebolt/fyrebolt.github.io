@@ -1,9 +1,10 @@
 # Hastin Chen — Portfolio
 
-An iPad-style personal site. The landing page is a portrait iPad home screen; each
-icon "launches" into a real, bookmarkable mini-app that shows off a different piece
-of work. Built with React 19, TypeScript, Vite, and Tailwind CSS v4, and deployed
-to GitHub Pages.
+A personal site that is an iPad. The landing page is its Home Screen, and each icon
+opens a real, bookmarkable app that shows off a different piece of work. It behaves
+like one, too: swipe up to go Home, swipe along the bottom edge to get back to the
+last app, pull down for Control Center or Search. Built with React 19, TypeScript,
+Vite, and Tailwind CSS v4, and deployed to GitHub Pages.
 
 Live site: <https://fyrebolt.github.io/>
 
@@ -12,49 +13,101 @@ Live site: <https://fyrebolt.github.io/>
 ## Using the site
 
 Everything runs in the browser — no accounts, no backend, nothing is uploaded to a
-server. Tap an icon on the home screen to open an app; use the **Home** button in
-each app's top bar to come back. The layout is responsive: on a phone the iPad
-frame becomes a full-screen surface, and on a desktop it sits centered as a device.
+server. On a computer the iPad sits in the middle of the window, turned whichever way
+fits. On a phone or a tablet the frame goes and the screen fills the display, laid
+out like an iPhone's where there is only room for one.
+
+### Getting around
+
+All of it works with a finger, a mouse or a trackpad.
+
+| To | Do this |
+| --- | --- |
+| Open an app | Tap its icon. Every app has an address of its own, so links to one work, and so do the browser's Back and Forward. |
+| Go Home | Swipe up from the bottom edge of any app, or click the bar there. |
+| See open apps | Swipe up from the bottom and pause. Flick a card away to close it. |
+| Jump between apps | Swipe sideways along the bottom edge. |
+| Bring up the Dock in an app | Swipe up a little from the bottom edge and let go. |
+| Open Control Center | Swipe down from the top right corner, or click the battery. |
+| Search | Swipe down on the Home Screen, or just start typing. <kbd>⌘K</kbd> / <kbd>Ctrl K</kbd> works too. |
+| Turn the Home Screen's pages | Swipe, scroll, press <kbd>←</kbd> / <kbd>→</kbd>, or use the dots above the Dock. |
+| See what an icon offers | Press and hold it, or right-click. |
+| Put away whatever is on top | <kbd>Esc</kbd> |
+
+An app that has been opened stays open. Leave Camera halfway through an edit or a
+game halfway through a run and it is paused, not gone, when you come back.
 
 ### The apps at a glance
 
 | App | Route | What it does |
 | --- | --- | --- |
-| 🏠 **Home screen** | `/` | The iPad home screen itself — the icon grid and dock that launch everything else. |
+| 🏠 **Home Screen** | `/` | Icons, widgets, the Dock and the App Library: where everything else starts. |
 | 🛍️ **App Store** | `/appstore/` | Portfolio of projects, laid out like Apple's App Store. |
 | 🎥 **Camera** | `/video/` | Layer-based video editor. Decoding, compositing and MP4 export all happen in the browser. |
-| 🖨️ **Printer** | `/printer/` | Renders the résumé PDF to a canvas with a "printing" animation. |
+| 🖨️ **Printer** | `/printer/` | Prints the résumé, then lets you read it. |
 | 👋 **About Me** | `/about/` | Bio, skills, writing, and contact links. |
 | 🎯 **Drift** | `/game/` | A game that takes your cursor with Pointer Lock and hands back a warped one. |
 | 📱 **Doomscroll** | `/feed/` | A game that takes your scroll wheel. Stop to read, fly past the bait, relearn scrolling every ten seconds. |
-| 🎞️ **GIF Shop** | `/gif/` | Drop any video in, get a GIF back. Two-pass palette, full source quality by default, converted in the tab. |
 | 🎬 **Retake** | `/retake/` | A puzzle platformer where every attempt is recorded, and your past takes become platforms you stand on. |
+| 🎞️ **GIF Shop** | `/gif/` | Drop any video in, get a GIF back. Two-pass palette, full source quality by default, converted in the tab. |
 | 📸 **Instagram Tracker** | `/instagram/` | Who follows and unfollows you, diffed once a day from one committed history file. |
-| 💼 **LinkedIn Tracker** | `/linkedin/` | The same idea for LinkedIn, built around profile views. **Unfinished** — deliberately not on the home screen. |
+| ⚙️ **Settings** | `/settings/` | Dark Mode, wallpaper, sound, motion, and the list of gestures. |
+| 💼 **LinkedIn Tracker** | `/linkedin/` | The same idea for LinkedIn, built around profile views. **Unfinished** — deliberately not on the Home Screen. |
 
 Each app has its own section below. For the scripts that feed the two trackers,
-see [Command-line tools](#command-line-tools).
+see [Command-line tools](#command-line-tools); for how the iPad itself is put
+together, see [How the iPad works](#how-the-ipad-works).
 
-### 🏠 Home screen (`/`)
+### 🏠 Home Screen (`/`)
 
-The iPad home screen: a grid of app icons plus a dock of favorites. Each icon is a
-real route you can bookmark directly. Add or reorder apps by editing a single list
-— [`src/home/apps.ts`](src/home/apps.ts).
+Widgets and icons on one grid, a Dock of favorites, and the App Library on the last
+page. Which apps there are comes from a single list —
+[`src/os/apps.ts`](src/os/apps.ts) — and so does everywhere else an app turns up:
+the App Library, Search and the App Switcher. See [Adding an app](#adding-an-app).
 
-The grid pages sideways, like a real iPad. Nothing here scrolls vertically —
-the dock has to stay reachable at the bottom of the frame on any screen — so the
-screen measures the room the grid actually has, fits as many icons into it as
-will go, and spills the rest onto the next page. Swipe, scroll, press ← / →, or
-tap a page dot to move between pages; the icon size shrinks a step at a time only
-when the frame gets too cramped for a proper grid. The fitting rules live in
-[`src/home/layout.ts`](src/home/layout.ts) and are tested in
+The grid is iPadOS's own. An icon takes one cell and a widget takes a block of them,
+six across by four down on an iPad lying down and four by six on one standing up.
+Nothing here scrolls vertically — the Dock has to stay reachable at the bottom of any
+screen — so everything flows into place in order, and what doesn't fit starts the next
+page. The rules live in [`src/home/layout.ts`](src/home/layout.ts) and are tested in
 [`test/home-layout.test.mjs`](test/home-layout.test.mjs).
+
+Everything on a widget is real, because a widget with made-up contents is only a
+picture of one: the clock and calendar are the visitor's own, Game of the Day is one
+of the three here in rotation, and the follower count is read out of the tracker's
+history file when the site is built (and says what day it is from, once it is a
+fortnight old). Which widgets there are is in
+[`src/home/widgets.ts`](src/home/widgets.ts), and the order they come in is at the
+top of [`src/home/Springboard.tsx`](src/home/Springboard.tsx).
+
+**Control Center** has what is worth changing in passing: Dark Mode, full screen,
+Reduce Motion, Silent Mode, the wallpaper, brightness and volume. The volume is real
+as well — it sets how loud the games and Camera's preview are.
+
+**Search** looks through the apps and through what is inside them: every project,
+every setting, the writing, the résumé. The list is
+[`src/os/places.ts`](src/os/places.ts), which reads whatever lists the apps already
+keep, so a project added to the App Store can be found without doing anything else.
+A few of the same places are what holding an app's icon offers.
+
+### ⚙️ Settings (`/settings/`)
+
+Display & Brightness, Wallpaper, Sounds, Motion, Gestures & Keyboard, and About This
+iPad. Each page has an address (`/settings/#wallpaper`). Everything here applies to
+the whole iPad, is remembered in the browser, and starts out doing what the visitor's
+own system does: dark if theirs is dark, and still if they have asked for less motion.
+
+The four wallpapers are drawn by a script,
+[`scripts/wallpapers.py`](scripts/wallpapers.py), which also makes the small copy they
+are chosen by and the blurred one that shows behind an open app.
 
 ### 🛍️ App Store — Portfolio (`/appstore/`)
 
-A portfolio styled like Apple's App Store: a featured hero card and a scrollable
-"All Projects" list. Tap any card for details. Projects are data-driven — edit
-[`src/appstore/projects.ts`](src/appstore/projects.ts) to change them.
+A portfolio styled like Apple's App Store: a featured card, a shelf of the apps that
+run right here, and a shelf of projects. Tap one for its page. Projects are
+data-driven — edit [`src/appstore/projects.ts`](src/appstore/projects.ts) to change
+them. An icon can be any emoji, or a name from
+[`src/ios/glyphs.ts`](src/ios/glyphs.ts).
 
 ### 🎥 Camera — Video Editor (`/video/`)
 
@@ -63,44 +116,56 @@ and MP4 encoding via ffmpeg.wasm — happens locally in your browser; nothing is
 uploaded. The editor composites one **base sequence** of clips against any number
 of stacked **layers**, all on a single shared timeline, and exports one MP4.
 
+The picture is at the top, the timeline under it, and the settings for whatever is
+selected down the side (the sliders button at the top hides them). With nothing
+selected they are the settings for the whole video. Everything that isn't about the
+picture is in the menu under the name at the top: starting over, opening and saving
+project files, the library of media you have used before, and the full list of
+**Keyboard and Gestures** (<kbd>/</kbd>).
+
 > Prefer the older one-tool-at-a-time editor? It's frozen at
-> [`/video-classic/`](https://fyrebolt.github.io/video-classic/). The guide below
-> is for the current `/video/`.
+> [`/video-classic/`](https://fyrebolt.github.io/video-classic/), and Camera's menu
+> has a link to it. The guide below is for the current `/video/`.
 
 #### Getting started
 
-Drag a photo or video onto the drop zone (or click to browse), then add more clips
-and layers as you go. Uploaded media is remembered in your browser's asset library
-for reuse in later projects. Two things stay local and persistent on their own:
+Pick a shape, then drag a photo or video in (or click to browse). After that **+** at
+the top adds everything else: more clips, and every kind of layer. Uploaded media is
+remembered in your browser's library for reuse in later projects. Two things stay
+local and persistent on their own:
 
 - **Autosave** keeps the whole project (including the original media) in the
-  browser's IndexedDB, so a refresh or crash restores where you left off.
-- **Save / Load project** writes a single `.json` file for backup or transfer. It
-  embeds the original media, so the file is self-contained — but larger than the
-  footage that went into it.
+  browser's IndexedDB, so a refresh or crash restores where you left off. **New
+  Video…** clears it.
+- **Save / Open Project File** writes and reads a single `.json` file for backup or
+  transfer. It embeds the original media, so the file is self-contained — but larger
+  than the footage that went into it.
 
 #### The base sequence (clips)
 
-The strip under the preview is the ordered list of clips that play back-to-back.
+The filmstrip along the bottom of the timeline is the clips, back-to-back in the order
+they play, each as long as it lasts.
 
-- **Trim** each clip with the in/out handles on its card; **reorder** by dragging
-  the grip or the ◀ ▶ arrows; **duplicate** (⧉) or **remove** (✕).
-- **Split** (the ✂ Split button, or the razor) cuts the clip under the playhead
+- **Trim** a clip by dragging either end of it, or type exact times in its settings.
+  **Move** it in time by dragging it, or **hold, then drag** to change the order.
+- **Duplicate** (<kbd>⌘D</kbd>), **copy and paste** and **delete** (<kbd>⌫</kbd>) work
+  as they do anywhere else.
+- **Split** (the scissors, or <kbd>S</kbd>) cuts the clip under the playhead
   into two independent clips you can trim, grade, and transition separately.
-- Select a clip to edit its **audio** (a volume-automation curve over the clip's
-  original sound, plus mute) and its **colour** (per-clip brightness / contrast /
-  saturation) in the right-hand panels.
+- Select a clip to edit its **sound** (a volume-automation curve over the clip's
+  original audio, plus mute) and its **color** (per-clip brightness / contrast /
+  saturation) in the settings at the side.
 - **Speed** is per clip. Split a shot and slow down only the back half: presets
   from 0.25× to 4×, or type an exact rate. Changing it changes how long the clip
   runs — 4 seconds of source at 2× is 2 seconds of timeline — and the panel says
   what it works out to. Off 1× the clip's own audio is silenced, since a
   pitch-shifted voice is rarely what anyone wants.
-- **0× is a freeze**: the clip holds the frame at its in-point instead of
-  playing. A freeze is the one case where the length can't be derived (source
+- **Freeze** is speed zero: the clip holds the frame at its in-point instead of
+  playing. It is the one case where the length can't be derived (source
   span over rate is infinite at rate zero), so it asks how long to hold — two
   seconds by default. Split at the moment you want and freeze the second half
   and the cut becomes a hold on exactly that frame. Re-timed clips are badged on
-  the strip (`2× · 4.0s`, `❄ 2.0s`) so a shortened clip is never a mystery.
+  the filmstrip so a shortened clip is never a mystery.
 
   This is a different mechanism from the **Time Machine** layer below. That
   re-times the whole output; this re-times one clip's slice of it. They sit on
@@ -109,63 +174,68 @@ The strip under the preview is the ordered list of clips that play back-to-back.
 
 #### Transitions between clips
 
-Each boundary between two clips carries a **transition**, shown as a chip on the
-clip strip. Click the chip to open the Transition panel; drag it sideways to set
-the duration. Eight kinds: **Cut** (default hard cut), **Crossfade**, **Wipe**
+Each boundary between two clips carries a **transition**, shown as a button on the
+filmstrip where they meet. Click it to choose one of eight kinds; drag it sideways to
+set how long it takes: **Cut** (default hard cut), **Crossfade**, **Wipe**
 (directional), **Push**, **Iris**, **Zoom**, **Glitch**, and **Flash**. The window
 straddles the cut, so adding or changing a transition never shifts the timing of
 anything else on the timeline. Overlapping types crossfade the audio too; each can
-fire an optional synthesized whoosh/zap at the cut. **🎲 Randomize** rolls a
-transition onto every boundary at once.
+fire an optional synthesized whoosh/zap at the cut. **Randomize Every Transition**
+rolls one onto every boundary at once.
 
 #### Layers
 
-Use **+ Add layer** to stack effects over the base sequence. Each is
-multi-instance (unless noted), draggable on the canvas where it applies, and timed
+Use **+** to stack effects over the base sequence. Each is
+multi-instance (unless noted), draggable on the picture where it applies, and timed
 on its own timeline row:
 
 | Layer | What it does |
 | --- | --- |
-| **⚔️ Entrance Banner** | A Smash-style character-intro banner. Its freeze point holds the whole composite for a beat as the banner locks in. |
-| **💬 Caption** | Animated text with a "font boil" reveal that cycles through a font pool. |
-| **⌨️ Typewriter** | Text that types on (and optionally deletes) character by character. |
-| **🔍 Zoom** | Sequential zoom keyframes — drag a crop rectangle, set each transition, and the frame animates between them. One track; non-destructive. |
-| **⏱️ Time Machine** | A speed curve over the footage: slow-mo, fast-forward, and freezes. One track; video only. |
-| **✏️ Sketch** | Draw freehand on a mini pad, then project it as a resizable overlay that animates on like it's being drawn live. |
-| **🖍️ Highlighter** | Sweep a resizable, recolorable highlight box over any part of the frame. |
-| **🖼️ / 🎬 Sticker** | Overlay a cropped image or video on top of the footage. |
-| **🎵 Music track** | An independent audio track with its own volume curve; unaffected by Time Machine speed changes. |
-| **🔠 Dramatic word** | A big uppercase call-out — normal, **inverse** (spotlights the word through the frame), or **reflection**. |
+| **Image / Video Sticker** | Overlay a cropped image or video on top of the footage. |
+| **Audio** | An independent audio track with its own volume curve; unaffected by Time Machine speed changes. |
+| **Caption** | Animated text with a "font boil" reveal that cycles through a font pool. |
+| **Typewriter** | Text that types on (and optionally deletes) character by character. |
+| **Dramatic Word** | A big uppercase call-out — normal, **inverse** (spotlights the word through the frame), or **reflection**. |
+| **Entrance Banner** | A Smash-style character-intro banner. Its freeze point holds the whole composite for a beat as the banner locks in. |
+| **Zoom** | Sequential zoom keyframes — drag a crop rectangle, set each transition, and the frame animates between them. One track; non-destructive. |
+| **Time Machine** | A speed curve over the footage: slow-mo, fast-forward, and freezes. One track; video only. |
+| **Sketch** | Draw freehand on a mini pad, then project it as a resizable overlay that animates on like it's being drawn live. |
+| **Highlighter** | Sweep a resizable, recolorable highlight box over any part of the frame. |
 
 #### Global controls & export
 
-Set the output **aspect ratio** and **fill mode**, apply a **global colour grade**
-over the finished composite, and toggle **sound effects**. Undo / redo (or ⌘/Ctrl-Z)
-covers every edit. **Play** previews the composite; **Export MP4** records it.
+With nothing selected, the settings are the video's own: its **shape**, what happens to
+**clips of another shape**, the list of layers, markers, a **color grade** over the
+finished composite, and **sound effects**. Undo / redo (or <kbd>⌘Z</kbd>)
+covers every edit. **Play** previews the composite; **Export** records it.
 
 > Export records the composite in real time and encodes to H.264 MP4 at a
 > quality-first bitrate that scales with resolution (up to 4K). The first export
 > downloads the ffmpeg encoder once, then caches it. It works best in
 > Chromium-based browsers; where native MP4 recording isn't available it captures
 > WebM and transcodes. Because it's a real-time capture, an export takes about as
-> long as the video is.
+> long as the video is. It carries on if you go Home and do something else on the
+> iPad, but browsers all but stop a tab that isn't in front, so leave this one where
+> it is. The iPad's volume is only what you hear: exports are always at full level.
 
 ### 🖨️ Printer — Résumé (`/printer/`)
 
-Renders a résumé PDF to a canvas with a playful "printing" animation. **Open PDF**
-opens the raw file; **Print again** replays the animation. Swap
+Prints a résumé PDF, the page rising out of the slot. Tap the page to pick it up and
+read it. **Open PDF** opens the raw file; **Print Again** replays the printing. Swap
 [`public/resume.pdf`](public/resume.pdf) for the real résumé — no code change needed.
 
 ### 👋 About Me (`/about/`)
 
 Bio, skills, writing, and contact links. Content lives in
-[`src/about/data.ts`](src/about/data.ts).
+[`src/about/data.ts`](src/about/data.ts). The contact form sends through
+[Formspree](https://formspree.io), and needs a real form's id in `FORMSPREE_ENDPOINT`
+there before it can.
 
 ### 🎯 Drift (`/game/`)
 
 A game about losing control of your own cursor.
 
-Click **Take the cursor** and the page calls
+Click **Take the Cursor** and the page calls
 [Pointer Lock](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_Lock_API):
 the real pointer disappears and the browser stops reporting a position at all —
 only raw `movementX/Y` deltas. The game integrates those deltas into a cursor of
@@ -206,18 +276,19 @@ under Spin is often the only honest thing on screen.
 [`test/game-warps.test.mjs`](test/game-warps.test.mjs) pins the transform and
 asserts the grid basis reproduces it exactly.
 
-**Learn the warps** runs a guided tutorial instead: no clock, no score, no cost
+**Learn the Warps** runs a guided tutorial instead: no clock, no score, no cost
 to being hit, and one warp at a time. Each lesson names the warp, says what to
 actually do about it, and waits — collecting the orb is what moves you on, so
 you can sit inside Spin for a minute if that's what it takes. Every warp above
 gets a lesson, and a test fails if a new one doesn't.
 
-<kbd>Esc</kbd> releases the pointer and pauses. The pause card is where you can
-restart the run, drop back to the title screen, or leave a lesson (a second
-<kbd>Esc</kbd> does the same). Pointer lock is a nicety, not a requirement — if
-it's denied (touch devices, embedded frames), the game differences client
-coordinates into the identical pipeline and plays the same, minus the "you
-cannot leave the arena" part.
+<kbd>Esc</kbd> releases the pointer and pauses, and so does leaving the app. The
+pause card is where you can restart the run, drop back to the title screen, or leave
+a lesson (a second <kbd>Esc</kbd> does the same). Pointer lock is a nicety, not a
+requirement — if it's denied (embedded frames, say) or was never wanted (a run
+started with a finger doesn't ask, since there is no cursor to take), the game
+differences client coordinates into the identical pipeline and plays the same, minus
+the "you cannot leave the arena" part.
 
 ### 📱 Doomscroll (`/feed/`)
 
@@ -289,7 +360,7 @@ keyboard.
 A puzzle platformer about cooperating with your own past attempts.
 
 Every take is recorded. When one ends — you fell on the spikes, the clock ran
-out, or you pressed <kbd>R</kbd> to **cut** — it doesn't reset the level. Your
+out, or you pressed <kbd>R</kbd> to **Cut** — it doesn't reset the level. Your
 previous performance keeps playing alongside the new one, as a solid body: it
 blocks you, and you can stand on it. So the way you reach a shelf three tiles up
 is to spend a take walking to the right spot, cut, and then climb yourself.
@@ -297,6 +368,10 @@ is to spend a take walking to the right spot, cut, and then climb yourself.
 That makes **Cut** the real verb of the game. It isn't giving up; it's placing a
 stand-in. And because a past take replays *from the top* each time, where you
 leave it is a question about position and timing at once.
+
+On a phone or a tablet the controls are on the screen: left and right under one
+thumb, Cut and Jump under the other. A take that is under way is held, not lost, when
+you leave the app.
 
 Five shots, and each new one asks for one more storey — which is to say, one
 more take. The whole thing is on a soundstage: a slate before each take, a film
@@ -370,21 +445,24 @@ Tracks who follows and unfollows you, once a day. The site is static, so all the
 data lives in one committed file — [`public/instagram/history.json`](public/instagram/history.json) —
 and the app just renders it.
 
-**People** is the main view: five lists over the same two sets, each searchable
-and sortable (Recent / Oldest / A–Z), windowed so a few thousand rows scroll
-smoothly.
+At the top are the count and its chart, which can be dragged along to read any day
+off it, and under them **Daily Activity**: who came and went, a day at a time.
+
+**People** is five lists over the same two sets, each searchable and sortable
+(Recent / Oldest / A–Z), windowed so a few thousand rows scroll smoothly. A bar over
+them splits the whole graph into mutual / one-way-in / one-way-out.
 
 | List | Who's in it |
 | --- | --- |
+| Mutuals | You follow each other |
+| You Don't Follow Back | They follow you, you haven't followed back |
+| Don't Follow You Back | You follow them, they haven't followed back |
 | Followers | Everyone who follows you |
 | Following | Everyone you follow |
-| Mutuals | You follow each other |
-| You don't follow back | They follow you, you haven't followed back |
-| Don't follow you back | You follow them, they haven't followed back |
 
-Above the lists, a reciprocity bar splits the whole graph into mutual /
-one-way-in / one-way-out. Below the chart, **Daily activity** buckets every
-detected follow and unfollow by day.
+Everything about where the numbers come from — when they were collected, when the
+next pull is due, the official export, and the buttons below — is on a page of its
+own, **Data and Updates**, at the end.
 
 #### Setting up the daily pull
 
@@ -529,8 +607,8 @@ rather than an hour so a single refusal doesn't cost the next hourly firing —
 this job has recovered on its own that way, refused at 09:20 and through at
 10:20, and an hour armed at 09:20:06 would have missed it by six seconds. Success clears the count, a git
 failure doesn't arm one — that's not Instagram's fault — and **a person is never
-held**: "Update now", a scheduled one-off and `--force` all run immediately. The
-panel shows the hold, so a waiting job doesn't read as a dead one.
+held**: "Update Now", a scheduled one-off and `--force` all run immediately. The
+page shows the hold, so a waiting job doesn't read as a dead one.
 
 **A quiet day costs one request instead of forty.** Paging is nearly the whole
 budget of a run — about one request per 50 accounts, twice over — and the profile
@@ -545,12 +623,12 @@ found; the only thing lost is the date it gets stamped with. On an account that
 changes most days this fires rarely, which is fine: the retry storm was the
 expensive part.
 
-And when you know the totals are lying, **Re-read lists** — next to "Update now"
+And when you know the totals are lying, **Re-read Lists** — next to "Update Now"
 — pages both regardless. `--repage` does the same from a terminal. Deliberately
 not `--force`: that one also overrides the completeness guard, and a button has
 no business switching off the protection against recording phantom unfollows.
 
-#### The "Update now" button
+#### The "Update Now" button
 
 The deployed site is static, so the page itself can't pull anything — but a
 browser *on this Mac* can reach `127.0.0.1`, even from an `https://` page
@@ -562,11 +640,14 @@ advantage of that:
 ```
 
 That prints a generated passphrase, which you enter the first time you press
-**Update now**; after that it's remembered in the browser. The button only
-appears when the agent answers, so on your phone — or in anyone else's browser —
-it simply isn't there. While a pull runs it shows live progress, and when it
-finishes the page loads the new numbers straight from the agent rather than
-waiting out the GitHub Pages redeploy.
+**Update Now**; after that it's remembered in the browser. The button is on **Data
+and Updates**, and only appears when the agent answers, so on your phone — or in
+anyone else's browser — it simply isn't there. (Nothing looks for the agent until
+someone opens that page, or has a passphrase saved: a browser may ask permission
+before letting a site talk to your own machine, and a visitor who only came to look
+shouldn't be asked.) While a pull runs it shows live progress, and when it finishes
+the page loads the new numbers straight from the agent rather than waiting out the
+GitHub Pages redeploy.
 
 `agent-status`, `agent-logs` and `agent-uninstall` do what they say.
 
@@ -592,8 +673,8 @@ tracker that has been failing all week looks exactly like one that isn't due yet
 
 So every attempt leaves a note in `scripts/.instagram-attempt.json` — when it
 ran, who set it off (the daily job, a scheduled one-off, or by hand), how it
-ended and, if it failed, the reason and what to do about it. The **Live data**
-panel shows it as a "Last attempt" line under "Collected".
+ended and, if it failed, the reason and what to do about it. **Data and Updates**
+shows it as a "Last Attempt" line under "Collected".
 
 Like the buttons, that line comes from the local agent and appears nowhere else —
 which is the only place it could come from. A failed pull produces no commit, so
@@ -644,7 +725,7 @@ it with `node scripts/gen_sample_instagram.mjs`.
 
 ### 💼 LinkedIn Tracker (`/linkedin/`) — unfinished
 
-> **Status: work in progress. Not on the home screen.**
+> **Status: work in progress. Not on the Home Screen.**
 >
 > The app is built and works; the data pipeline behind it is not finished.
 > Measured against a real 1012-connection account, LinkedIn stops answering a
@@ -662,8 +743,8 @@ it with `node scripts/gen_sample_instagram.mjs`.
 >
 > It's reachable at `/linkedin/` and ships committed sample data, so everything
 > below describes real, working UI over invented data. It is deliberately absent
-> from the home screen until the pull is dependable — restore it by adding an
-> entry back to [`src/home/apps.ts`](src/home/apps.ts).
+> from the Home Screen until the pull is dependable — put it back by deleting
+> `unlisted` from its entry in [`src/os/apps.ts`](src/os/apps.ts).
 >
 > **What would finish it:** a way to collect profile views that survives
 > LinkedIn's session limits. Longer backoff and fewer requests per run are the
@@ -685,16 +766,16 @@ Miss a week and those views are gone for good, which is why the staleness banner
 here is blunter than the Instagram one.
 
 The section gives you a 30-day bar chart (click a bar to scope the list to that
-day), a rollup of the companies your viewers come from, filters for
-named/anonymous/repeat visitors, and a per-person sheet that cross-references
-someone's visits against when you connected.
+day), a rollup of the companies your viewers come from, a page with all of them and
+filters for named/anonymous/repeat visitors, and a per-person sheet that
+cross-references someone's visits against when you connected.
 
 | List | Who's in it |
 | --- | --- |
 | Connections | Your 1st-degree connections |
 | Followers | Everyone who follows your posts |
-| Connected + following | Both — the most engaged slice |
-| Following, not connected | They follow you without ever having connected |
+| Connected and Following | Both — the most engaged slice |
+| Following, Not Connected | They follow you without ever having connected |
 
 #### Viewer privacy
 
@@ -838,19 +919,20 @@ it with `node scripts/gen_sample_linkedin.mjs`.
 ## Command-line tools
 
 Everything in `scripts/` runs on your own machine. The deployed site is static
-and never executes any of it — these are what produce the data files it renders.
+and never executes any of it — these are what produce the files it renders.
 There's no build step; run each from the repo root.
 
 | Tool | What it does |
 | --- | --- |
 | `instagram-pull.mjs` | **The Instagram daily job.** Resolves your user id, pages your follower and following lists through Instagram's private endpoints, diffs them against the previous run, and writes `public/instagram/history.json`. Refuses to write a read that looks partial, so a throttled fetch can't masquerade as a mass unfollow. |
-| `instagram-agent.mjs` | **The server behind "Update now."** A tiny token-authenticated HTTP listener bound to `127.0.0.1:4599` that runs exactly one fixed action — a pull — so the static page can trigger one, stop one, and ask how the last attempt went. Installed as a login item rather than run by hand. |
+| `instagram-agent.mjs` | **The server behind "Update Now."** A tiny token-authenticated HTTP listener bound to `127.0.0.1:4599` that runs exactly one fixed action — a pull — so the static page can trigger one, stop one, and ask how the last attempt went. Installed as a login item rather than run by hand. |
 | `instagram-backfill.mjs` | **Real follow dates, once.** Folds the timestamps from the official Instagram export into the committed `history.json`, so every visitor sees them instead of each browser importing its own copy. Takes the export directory or loose JSON files, plus `--dry-run`. |
 | `instagram-schedule.sh` | **launchd installer** for the two above. `install [HH:MM]`, `uninstall`, `status`, `run`, `logs` drive the daily job; `agent-install`, `agent-uninstall`, `agent-status`, `agent-logs` drive the agent. `status` answers the question you actually have: has today's pull happened yet? |
 | `linkedin-setup.mjs` | **Interactive credential setup.** Prompts for two values and writes `scripts/.linkedin-secrets.json` at mode 0600. Use it instead of hand-editing: LinkedIn shows `JSESSIONID` wrapped in double quotes, and pasting that verbatim produces JSON that won't parse. |
 | `linkedin-pull.mjs` | **The LinkedIn daily job.** Unions whatever profile viewers are currently visible into a log that only ever grows, picks up new connections from a single page of recently-added, and writes both the public `history.json` (viewer identities stripped) and the gitignored private one. |
 | `linkedin-schedule.sh` | **launchd installer** for the LinkedIn job — same `install`/`uninstall`/`status`/`run`/`logs` subcommands, no agent. Defaults to 09:40 so the two scrapers never start in the same minute. |
 | `gen_sample_instagram.mjs`<br>`gen_sample_linkedin.mjs` | **Sample data.** Regenerate the committed `history.json` each tracker ships with, so both apps are fully demoable with no session connected. Deterministic — the same run gives the same data. |
+| `wallpapers.py` | **The wallpapers.** Draws all four, or the ones you name, into `src/os/wallpapers/` along with the small and blurred copies of each. Needs `numpy` and `pillow`. To add one, give it a palette there and an entry in `src/os/wallpapers.ts`. |
 | `lib/instagram-session.mjs` | Not a command. The cookie assembly and request headers that the pull and the agent both have to agree on, kept in one place so they can't drift apart. |
 | `lib/instagram-attempt.mjs` | Not a command. The note every run leaves behind — when, who asked, how it ended, why it failed — written by the pull and served to the page by the agent. Somewhere for the failures to go, since those write no `history.json`. |
 | `lib/instagram-backoff.mjs` | Not a command. How long the unattended job waits after a refusal, so one "please wait" doesn't become a day of hourly knocking. Holds the schedule back, never a person. |
@@ -882,42 +964,109 @@ npm run dev       # start the Vite dev server (http://localhost:5173)
 npm run build     # type-check + production build (main site + legacy snapshot)
 npm run preview   # preview the production build locally
 npm run lint      # run ESLint
-npm test          # run the node:test suites in test/ (tracker parsers and pulls)
+npm test          # run the node:test suites in test/
 ```
 
-Each app is its own Vite entry point (`index.html`, `video/`, `appstore/`,
-`printer/`, `about/`, `game/`, `feed/`, `instagram/`, `linkedin/`) wired up in
-[`vite.config.ts`](vite.config.ts).
+The tests need no browser. They cover what can be worked out without one: where
+things go on the Home Screen, when a swipe counts as one, what Search finds, the
+trackers' parsing and pulling, both games' input maths, every level of Retake played
+through, and Camera's timeline.
+
+### How the iPad works
+
+Every address on the site is a real page (`video/index.html`, `game/index.html`, …),
+so any of them can be linked to, bookmarked or reloaded. But they all load the same
+[`src/main.tsx`](src/main.tsx), which is the iPad. It looks at the address, puts that
+app in front, and from then on nothing reloads: moving between apps changes the
+address, and the browser's Back and Forward move between apps.
+
+The pieces are in [`src/os/`](src/os):
+
+- **[`stage.ts`](src/os/stage.ts)** knows who is where. An app that has been opened
+  stays mounted in a window of its own, so coming back to one is instant and nothing in
+  it is lost. React decides *which* windows exist. Where they are is up to springs,
+  stepped once a frame and written straight to the elements, because a finger dragging
+  an app has no time for a render in between.
+- **[`gesture.ts`](src/os/gesture.ts)** and **[`spring.ts`](src/os/spring.ts)** are the
+  feel of it: a swipe is judged by where it was heading and not only by where it
+  stopped, and whatever moves can be caught and thrown again on its way.
+- **[`layout.ts`](src/os/layout.ts)** is the sizes, measured off Apple's own
+  screenshots. The unit is `u`, one of an iPad's points at whatever size the iPad is
+  being drawn, and CSS has it too: an icon is `calc(68 * var(--u))` from a laptop to a
+  wall. It also keeps clear of a real phone's or iPad's camera, corners and Home bar.
+- **[`apps.ts`](src/os/apps.ts)** is what is installed,
+  **[`places.ts`](src/os/places.ts)** what is worth finding inside, and
+  **[`settings.ts`](src/os/settings.ts)** what the visitor has chosen.
+
+#### Adding an app
+
+1. Write it as a component with a default export, in a folder of its own under `src/`.
+   Wrap it in [`AppShell`](src/ios/AppShell.tsx) for the title bar and the scrolling.
+2. Add an entry to [`src/os/apps.ts`](src/os/apps.ts), and an icon for it at
+   `src/os/icons/<id>.svg`.
+3. Give it an address: copy one of the other apps' `index.html`, change the title and
+   description, and add the page to [`vite.config.ts`](vite.config.ts).
+
+A test fails if an app is missing any of these. Three things to know once it runs:
+
+- **It is never unmounted for being in the background.** Anything that listens to
+  `window`, runs a loop or makes a sound has to ask
+  [`useAppActive()`](src/os/hooks.ts) whether it is in front.
+- **It shares a document with every other app.** Class names need a prefix, and sheets
+  and menus go to `useApp().overlay` so that they stay inside the app's own window.
+- **Its window isn't the browser's.** Size things with container units (`cqw`, `cqh`)
+  and `@container app`, never `vw` or `@media (width)`.
 
 ### Project layout
 
 ```
 src/
-  home/        # iPad home screen (icons, paged grid, dock)
-  ios/         # shared "device" chrome: iPad frame, app shell, squircles, cursor
+  main.tsx     # where every page starts
+  os/          # the iPad: windows, gestures, status bar, Control Center, Search, app switcher
+    icons/     #   one per app
+    wallpapers/ #   drawn by scripts/wallpapers.py
+  home/        # Home Screen: the grid, widgets, Dock, App Library, icon menus
+  ios/         # parts the apps are made of: title bars, lists, sheets, menus, buttons, glyphs
+  settings/    # Settings
   appstore/    # App Store portfolio
   video/       # Camera video editor (layer model + compositor in src/video/project/)
+  video-classic/ # the frozen one-tool-at-a-time editor
   printer/     # Résumé PDF viewer
   about/       # About Me
   game/        # Drift — pointer-lock cursor game (engine / render / warps / pointer)
   feed/        # Doomscroll — scroll-driven feed game (engine / render / quirks / scroll)
   gif/         # GIF Shop — video-to-GIF converter (two-pass palette via ffmpeg.wasm)
   retake/      # Retake — recorded-takes puzzle platformer (physics / sim / levels / render)
+  tracker/     # what both trackers share: the chart, the day log, the people lists
   instagram/   # Instagram follower tracker
-  linkedin/    # LinkedIn tracker (unfinished; not on the home screen)
-  components/  # shared UI + section components
-  utils/       # shared helpers, incl. the oscillator kit both games make sound with
-scripts/       # daily pull jobs + launchd installers for both trackers
-test/          # node:test suites for the tracker parsers, pull logic, and both games' input maths
+  linkedin/    # LinkedIn tracker (unfinished; not on the Home Screen)
+  utils/       # shared helpers, incl. the oscillator kit the games make sound with
+  App.tsx, components/, hooks/   # the site from before it was an iPad; nothing loads them
+legacy/        # that same site, whole, built separately and served at /old/
+scripts/       # daily pull jobs + launchd installers for both trackers; the wallpapers
+test/          # node:test suites
 public/        # static assets served as-is (resume.pdf, fonts, icons)
 ```
 
 ### Design system
 
-Shared iOS-style tokens and controls (colors, glass, buttons, sliders, switches)
-live in [`src/index.css`](src/index.css). App-specific styles sit next to each app
-(e.g. `src/home/home.css`). The video editor also uses Tailwind utility classes for
-layout.
+The rule the whole thing is held to: if iPadOS has a way of doing something, do it
+that way, and nothing on the screen is there for decoration.
+
+- Colors, type, shadows and motion are tokens at the top of
+  [`src/index.css`](src/index.css), in light and dark. Use a token and Dark Mode comes
+  with it.
+- Lists, switches, sliders, sheets, menus, alerts and buttons are in
+  [`src/ios/`](src/ios). Icons are [Lucide](https://lucide.dev)'s, copied one at a time
+  into [`src/ios/glyphs.ts`](src/ios/glyphs.ts).
+- App-specific styles sit next to each app (e.g. `src/home/home.css`). Camera Classic
+  also uses Tailwind utility classes for layout.
+- **Write `backdrop-filter` without its `-webkit-` twin.** The build adds the prefix
+  itself, and given both it throws away the one Chrome and Firefox read, so the glass
+  loses its blur only once it is live. A test looks out for it.
+- **Everything holds still for people who ask it to.** One rule at the end of
+  `src/index.css` sees to every CSS transition and animation. Anything moved by a script
+  has to ask [`reducedMotion()`](src/os/settings.ts) itself.
 
 ---
 

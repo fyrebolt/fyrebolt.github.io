@@ -4,9 +4,10 @@ A game about losing control of your own cursor. The player-facing description
 lives in the [root README](../../README.md#-drift-game); this file is for
 whoever has to change the code.
 
-Entry point: [`game/index.html`](../../game/index.html) → [`main.tsx`](main.tsx),
-registered as the `game` input in [`vite.config.ts`](../../vite.config.ts) and
-listed on the home screen in [`src/home/apps.ts`](../home/apps.ts).
+Entry point: [`GameApp.tsx`](GameApp.tsx), which the iPad opens at `/game/`. Its entry is
+in [`src/os/apps.ts`](../os/apps.ts), and its page,
+[`game/index.html`](../../game/index.html), is the `game` input in
+[`vite.config.ts`](../../vite.config.ts).
 
 ## The one idea
 
@@ -41,7 +42,7 @@ font sizes rasterise badly.
 | [`types.ts`](types.ts) | Shared shapes, plus `HUNTER_GRACE` (the one constant the engine and renderer must agree on). |
 | [`sfx.ts`](sfx.ts) | Oscillators and envelopes. No audio files anywhere. |
 | [`tutorial.ts`](tutorial.ts) | The lesson catalogue — order, teaching copy, and which lessons bring a hunter. Data only. |
-| [`GameApp.tsx`](GameApp.tsx) / [`game.css`](game.css) | Shell, HUD, overlays, mute. |
+| [`GameApp.tsx`](GameApp.tsx) / [`game.css`](game.css) | HUD, overlays, mute. The frame round them, the title card and the pause card are [`GameScreen`](../ios/GameScreen.tsx)'s, which all three games share. |
 
 ### Why React never sees a frame
 
@@ -54,6 +55,17 @@ The engine drives everything at display rate and hands React only:
 
 So there is no reconciliation in the hot path. Keep it that way: if you need a
 new per-frame readout, write it to a ref, don't add state.
+
+### When it isn't in front
+
+An app on the iPad stays mounted when you leave it, so the loop has to be told.
+`setActive(false)` pauses the run and stops drawing; `setActive(true)` starts drawing
+again, still paused. Anything that listens to `window` has to ask `useAppActive()`
+first, or it will be answering keys meant for another app.
+
+The canvas is sized from `clientWidth` / `clientHeight` and not from
+`getBoundingClientRect`, because the window it is in spends its first moments growing
+out of an icon, and the second of those would measure it on the way.
 
 ## How input becomes a position
 
@@ -194,11 +206,16 @@ All of it is the constant block at the top of [`engine.ts`](engine.ts).
 
 ## Gotchas
 
-- **Pointer Lock is optional.** If it's denied (touch, embedded frames, a
+- **Pointer Lock is optional.** If it's denied (embedded frames, a
   browser that refuses `unadjustedMovement`), `pointer.ts` differences client
   coordinates into the identical pipeline. Everything downstream is unaware.
   `unadjustedMovement: true` is tried first to bypass OS mouse acceleration,
   with a plain retry on rejection.
+- **A run started with a finger never asks for the lock.** There is no cursor to
+  take, and some browsers grant it anyway, after which nothing outside the arena
+  answers to a finger, the way out included. `pointer.ts` goes by the last
+  `pointerdown` anywhere, since the button that starts a run is over the arena and
+  not in it.
 - **Esc is the pause gesture.** Losing the lock for any reason pauses the run;
   there is no separate pause key to keep in sync. That makes the pause card the
   only place a player can ask for anything, so it carries Restart and Menu (and
@@ -207,9 +224,6 @@ All of it is the constant block at the top of [`engine.ts`](engine.ts).
   handler in [`GameApp.tsx`](GameApp.tsx) only ever sees Esc when there is no
   lock to lose: the unlocked fallback, and the pause card itself — where a
   second Esc leaves the tutorial.
-- **The site's soft cursor is parked during play** via `html.game-owns-cursor`,
-  because [`SquircleCursor`](../ios/SquircleCursor.tsx) tracks `clientX/Y`,
-  which freezes under lock.
 - **Glows are radial gradients, never `shadowBlur`.** The shadow pipeline is
   slow and its blur radius doesn't follow the transform consistently across
   browsers, so it would look different at every window size.
