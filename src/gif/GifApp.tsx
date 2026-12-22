@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { zipSync } from 'fflate';
 import AppShell from '../ios/AppShell';
-import { Button, Segmented } from '../ios';
+import { Button, Group, Segmented } from '../ios';
+import Glyph from '../ios/Glyph';
+import { useFileDrop } from '../ios/useFileDrop';
 import { convertToGif } from './convert';
 import {
   DEFAULT_OPTIONS,
@@ -37,8 +39,6 @@ let nextId = 1;
 export default function GifApp() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [options, setOptions] = useState<GifOptions>(DEFAULT_OPTIONS);
-  const [dragging, setDragging] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // The converter loop runs outside React's render: it needs the newest
@@ -95,7 +95,6 @@ export default function GifApp() {
         status: 'queued',
         progress: 0,
       }));
-      setNote(null);
       setJobs((prev) => [...prev, ...added]);
       // `pump` reads the queue from a ref, which React has not written yet —
       // hand it the new list directly so the first file starts immediately.
@@ -105,42 +104,7 @@ export default function GifApp() {
     [pump],
   );
 
-  // The whole app surface is a drop target, not just the dashed box: aiming
-  // for a rectangle is the part of drag-and-drop people get wrong.
-  useEffect(() => {
-    let depth = 0;
-    const over = (e: DragEvent) => {
-      if (!e.dataTransfer?.types.includes('Files')) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'copy';
-    };
-    const enter = (e: DragEvent) => {
-      if (!e.dataTransfer?.types.includes('Files')) return;
-      depth++;
-      setDragging(true);
-    };
-    const leave = () => {
-      depth = Math.max(0, depth - 1);
-      if (!depth) setDragging(false);
-    };
-    const drop = (e: DragEvent) => {
-      if (!e.dataTransfer?.files.length) return;
-      e.preventDefault();
-      depth = 0;
-      setDragging(false);
-      add(e.dataTransfer.files);
-    };
-    window.addEventListener('dragover', over);
-    window.addEventListener('dragenter', enter);
-    window.addEventListener('dragleave', leave);
-    window.addEventListener('drop', drop);
-    return () => {
-      window.removeEventListener('dragover', over);
-      window.removeEventListener('dragenter', enter);
-      window.removeEventListener('dragleave', leave);
-      window.removeEventListener('drop', drop);
-    };
-  }, [add]);
+  const drop = useFileDrop(add, 'Drop to Convert');
 
   // Object URLs outlive their component, so hand each one back when its job
   // goes away. Reading the live list from a ref keeps this to a single
@@ -165,7 +129,6 @@ export default function GifApp() {
       for (const job of prev) if (job.url) URL.revokeObjectURL(job.url);
       return prev.filter((j) => j.status === 'converting');
     });
-    setNote(null);
   };
 
   /** Re-queue everything that already converted, at the current settings. */
@@ -204,132 +167,112 @@ export default function GifApp() {
     save(URL.createObjectURL(new Blob([zip.slice().buffer], { type: 'application/zip' })), 'gifs.zip', true);
   };
 
+  const choose = () => inputRef.current?.click();
   return (
     <AppShell
       title="GIF Shop"
-      maxWidth={880}
-      right={
-        <Button variant="primary" onClick={() => inputRef.current?.click()}>
-          Choose files
-        </Button>
-      }
+      maxWidth={1040}
+      right={jobs.length > 0 && <Button onClick={choose}>Add Files</Button>}
     >
       <input
         ref={inputRef}
         type="file"
         multiple
-        className="gif-file-input"
+        hidden
         onChange={(e) => {
           if (e.target.files) add(e.target.files);
           e.target.value = '';
         }}
       />
 
-      <section
-        className={`gif-drop ${dragging ? 'is-dragging' : ''}`}
-        onClick={() => inputRef.current?.click()}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            inputRef.current?.click();
-          }
-        }}
-        aria-label="Drop video files here, or click to choose them"
-      >
-        <span className="gif-drop-glyph" aria-hidden>
-          🎞️
-        </span>
-        <p className="gif-drop-title">
-          {dragging ? 'Drop to convert' : 'Drop videos anywhere'}
-        </p>
-        <p className="gif-drop-sub">
-          Any format ffmpeg can read — MP4, MOV, WebM, AVI, MKV, GIF, or a still image.
-          Converted in this tab; nothing is uploaded.
-        </p>
-      </section>
-
-      <section className="gif-settings" aria-label="Output settings">
-        <Field label="Frame rate" hint="Original keeps every frame.">
-          <Segmented
-            options={FPS_CHOICES.map((c) => ({ value: String(c.value), label: c.label }))}
-            value={String(options.fps)}
-            onChange={(v) =>
-              setOptions((o) => ({ ...o, fps: v === SOURCE ? SOURCE : Number(v) }))
+      <div className="gif">
+        {jobs.length === 0 ? (
+          <div className="ios-card gif-empty">
+            <Glyph name="film" size={62} weight={1.3} />
+            <h2>Drop Videos Anywhere</h2>
+            <p>
+              MP4, MOV, WebM, AVI, MKV, another GIF, or a still picture. They are converted right
+              here in your browser; nothing is uploaded.
+            </p>
+            <Button variant="primary" onClick={choose}>
+              Choose Files
+            </Button>
+          </div>
+        ) : (
+          <Group
+            title={`${jobs.length} ${jobs.length === 1 ? 'File' : 'Files'}${busy ? ' · Working…' : ''}`}
+            action={
+              <span className="gif-actions">
+                {done.length > 1 && (
+                  <button onClick={() => void downloadAll()}>Download All</button>
+                )}
+                {done.length > 0 && !busy && <button onClick={redoAll}>Redo All</button>}
+                <button onClick={clear}>Clear</button>
+              </span>
             }
-          />
-        </Field>
-        <Field label="Width" hint="Never upscales past the source.">
-          <Segmented
-            options={WIDTH_CHOICES.map((c) => ({ value: String(c.value), label: c.label }))}
-            value={String(options.width)}
-            onChange={(v) =>
-              setOptions((o) => ({ ...o, width: v === SOURCE ? SOURCE : Number(v) }))
-            }
-          />
-        </Field>
-        <Field label="Dither" hint="How 16 million colours are fitted into 256.">
-          <Segmented
-            options={DITHER_CHOICES.map((c) => ({ value: c.value, label: c.label }))}
-            value={options.dither}
-            onChange={(v) => setOptions((o) => ({ ...o, dither: v }))}
-          />
-        </Field>
-        <p className="gif-settings-note">
-          Defaults keep the source’s own frame rate and size, with a palette fitted to
-          each clip — the best a GIF can look, and the largest it can get. Turn the
-          frame rate or width down if the file needs to be smaller.
-        </p>
-      </section>
-
-      {jobs.length > 0 && (
-        <section className="gif-queue" aria-label="Conversions">
-          <header className="gif-queue-bar">
-            <h2 className="gif-queue-title">
-              {jobs.length} {jobs.length === 1 ? 'file' : 'files'}
-              {busy && <span className="gif-queue-busy"> · working…</span>}
-            </h2>
-            <div className="gif-queue-actions">
-              {done.length > 1 && (
-                <Button onClick={() => void downloadAll()}>Download all ({done.length})</Button>
-              )}
-              {done.length > 0 && !busy && <Button onClick={redoAll}>Redo at these settings</Button>}
-              <Button variant="ghost" onClick={clear}>
-                Clear
-              </Button>
-            </div>
-          </header>
-
-          <ul className="gif-list">
+            flush
+          >
             {jobs.map((job) => (
               <JobRow key={job.id} job={job} onRemove={() => remove(job.id)} />
             ))}
-          </ul>
-        </section>
-      )}
+          </Group>
+        )}
 
-      {note && <p className="gif-note">{note}</p>}
+        <div>
+          <Setting label="Frame Rate" note="Original keeps every frame.">
+            <Segmented
+              options={FPS_CHOICES.map((c) => ({ value: String(c.value), label: c.label }))}
+              value={String(options.fps)}
+              onChange={(v) =>
+                setOptions((o) => ({ ...o, fps: v === SOURCE ? SOURCE : Number(v) }))
+              }
+            />
+          </Setting>
+          <Setting label="Width" note="Never made any wider than it was.">
+            <Segmented
+              options={WIDTH_CHOICES.map((c) => ({ value: String(c.value), label: c.label }))}
+              value={String(options.width)}
+              onChange={(v) =>
+                setOptions((o) => ({ ...o, width: v === SOURCE ? SOURCE : Number(v) }))
+              }
+            />
+          </Setting>
+          <Setting
+            label="Dither"
+            note="How 16 million colors are fitted into 256. The palette is made for each clip."
+          >
+            <Segmented
+              options={DITHER_CHOICES.map((c) => ({ value: c.value, label: c.label }))}
+              value={options.dither}
+              onChange={(v) => setOptions((o) => ({ ...o, dither: v }))}
+            />
+          </Setting>
+          <p className="ios-group-note gif-advice">
+            As it comes, this is the best a GIF can look and the largest it can get. For a smaller
+            file, bring down the width or the frame rate.
+          </p>
+        </div>
+      </div>
+
+      {drop}
     </AppShell>
   );
 }
 
-function Field({
+function Setting({
   label,
-  hint,
+  note,
   children,
 }: {
   label: string;
-  hint: string;
+  note: string;
   children: React.ReactNode;
 }) {
   return (
-    <div className="gif-field">
-      <div className="gif-field-head">
-        <span className="gif-field-label">{label}</span>
-        <span className="gif-field-hint">{hint}</span>
-      </div>
+    <div className="gif-setting" role="group" aria-label={label}>
+      <h2>{label}</h2>
       {children}
+      <p>{note}</p>
     </div>
   );
 }
@@ -337,35 +280,27 @@ function Field({
 function JobRow({ job, onRemove }: { job: Job; onRemove: () => void }) {
   const pct = Math.round(job.progress * 100);
   return (
-    <li className={`gif-row gif-row-${job.status}`}>
-      <div className="gif-row-thumb" aria-hidden>
+    <div className="ios-row gif-row">
+      <div className="gif-thumb" aria-hidden>
         {job.status === 'done' && job.url ? (
           <img src={job.url} alt="" />
-        ) : job.status === 'error' ? (
-          <span>⚠️</span>
         ) : (
-          <span>🎞️</span>
+          <Glyph name={job.status === 'error' ? 'triangle-alert' : 'film'} size={24} weight={1.6} />
         )}
       </div>
 
-      <div className="gif-row-main">
+      <div className="gif-what">
         {/* A row that failed never produced a GIF, so naming it one is a lie —
             show what was actually dropped. */}
-        <p className="gif-row-name" title={job.file.name}>
-          {job.status === 'error' ? job.file.name : job.name}
-        </p>
-        <p className="gif-row-meta">
+        <b title={job.file.name}>{job.status === 'error' ? job.file.name : job.name}</b>
+        <small data-bad={job.status === 'error' || undefined}>
           {job.status === 'queued' && 'Waiting…'}
           {job.status === 'converting' &&
-            (pct < 34 ? `Reading colours… ${pct}%` : `Encoding… ${pct}%`)}
-          {job.status === 'done' && (
-            <>
-              {formatBytes(job.file.size)} <span aria-hidden>→</span>{' '}
-              <strong>{formatBytes(job.size ?? 0)}</strong>
-            </>
-          )}
-          {job.status === 'error' && <span className="gif-row-error">{job.error}</span>}
-        </p>
+            (pct < 34 ? `Reading colors… ${pct}%` : `Encoding… ${pct}%`)}
+          {job.status === 'done' &&
+            `${formatBytes(job.size ?? 0)}, from ${formatBytes(job.file.size)}`}
+          {job.status === 'error' && job.error}
+        </small>
         {job.status === 'converting' && (
           <div
             className="gif-progress"
@@ -379,17 +314,15 @@ function JobRow({ job, onRemove }: { job: Job; onRemove: () => void }) {
         )}
       </div>
 
-      <div className="gif-row-actions">
-        {job.status === 'done' && job.url && (
-          <a className="ios-btn ios-btn-primary" href={job.url} download={job.name}>
-            Download
-          </a>
-        )}
-        <button className="gif-row-remove" onClick={onRemove} aria-label={`Remove ${job.name}`}>
-          ✕
-        </button>
-      </div>
-    </li>
+      {job.status === 'done' && job.url && (
+        <a className="ios-btn" href={job.url} download={job.name}>
+          Download
+        </a>
+      )}
+      <button className="gif-remove" onClick={onRemove} aria-label={`Remove ${job.name}`}>
+        <Glyph name="x" size={15} weight={2.6} />
+      </button>
+    </div>
   );
 }
 
