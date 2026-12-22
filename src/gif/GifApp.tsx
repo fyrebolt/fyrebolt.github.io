@@ -207,7 +207,6 @@ export default function GifApp() {
   return (
     <AppShell
       title="GIF Shop"
-      glyph="🎞️"
       maxWidth={880}
       right={
         <Button variant="primary" onClick={() => inputRef.current?.click()}>

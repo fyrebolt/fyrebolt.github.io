@@ -116,7 +116,6 @@ export default function FeedApp() {
   return (
     <AppShell
       title="Doomscroll"
-      glyph="📱"
       maxWidth={1040}
       right={
         <button

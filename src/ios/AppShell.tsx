@@ -1,51 +1,76 @@
-import type { ReactNode } from 'react';
-import IpadFrame from './IpadFrame';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import './appshell.css';
 
 /**
- * Shared chrome for every app opened from the home screen: it lives inside a
- * landscape iPad frame and adds a frosted glass top bar with a back-to-home
- * control. The soft cursor, status bar and wallpaper come from the frame.
+ * An app's page: a navigation bar along the top, and under it a scrolling body
+ * that starts with the title written large. Scroll the title away and it turns
+ * up small in the bar, which is also when the bar gets a background.
+ *
+ * There is no Home button on it. The iPad has one of those for every app.
  */
 export default function AppShell({
   title,
-  glyph,
+  eyebrow,
+  large = true,
+  titleAfter = large ? 34 : 0,
+  left,
   right,
   children,
   maxWidth = 960,
+  plain = false,
 }: {
   title: string;
-  glyph?: string;
+  /** A small line over the large title. */
+  eyebrow?: ReactNode;
+  /** False for an app whose page has its own opening; the bar then names it. */
+  large?: boolean;
+  /** How far down the page to scroll, in px, before the bar takes up the title. */
+  titleAfter?: number;
+  left?: ReactNode;
   right?: ReactNode;
   children: ReactNode;
   maxWidth?: number;
+  /** A white page, for content that isn't in groups. */
+  plain?: boolean;
 }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [scrolled, setScrolled] = useState(false);
+  const [titled, setTitled] = useState(titleAfter === 0);
+
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const read = () => {
+      setScrolled(el.scrollTop > (large ? titleAfter : 6));
+      setTitled(titleAfter === 0 || el.scrollTop > titleAfter);
+    };
+    read();
+    el.addEventListener('scroll', read, { passive: true });
+    return () => el.removeEventListener('scroll', read);
+  }, [large, titleAfter]);
+
   return (
-    <IpadFrame orientation="landscape" ariaLabel={title}>
-      <header className="app-bar">
-        <div className="app-bar-inner ios-glass" style={{ maxWidth }}>
-          <a href="/" className="app-bar-back" aria-label="Back to home screen">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-              <path
-                d="M15 5l-7 7 7 7"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <span>Home</span>
-          </a>
-          <div className="app-bar-title">
-            {glyph && <span aria-hidden>{glyph}</span>}
-            <span>{title}</span>
-          </div>
-          <div className="app-bar-right">{right}</div>
+    <div
+      className="shell"
+      data-plain={plain || undefined}
+      data-large={large || undefined}
+      data-scrolled={scrolled || undefined}
+      data-titled={titled || undefined}
+    >
+      <header className="nav">
+        <div className="nav-side">{left}</div>
+        <div className="nav-title" aria-hidden={large}>
+          {title}
         </div>
+        <div className="nav-side nav-right">{right}</div>
       </header>
-      <main className="app-body" style={{ maxWidth }}>
-        {children}
-      </main>
-    </IpadFrame>
+      <div className="shell-scroll" ref={scroller}>
+        <main className="shell-body" style={{ maxWidth }}>
+          {eyebrow && <p className="shell-eyebrow">{eyebrow}</p>}
+          {large && <h1 className="shell-title">{title}</h1>}
+          {children}
+        </main>
+      </div>
+    </div>
   );
 }

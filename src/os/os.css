@@ -4,6 +4,148 @@
    it is being drawn. The proportions — bezel, corners, status bar, Home
    indicator — are measured off Apple's own iPadOS 26 press images. */
 
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* ===== The desk it sits on ===== */
+.desk {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--desk);
+}
+.desk[data-mode='bleed'] {
+  background: #000;
+}
+
+/* ===== Body ===== */
+.ipad {
+  position: relative;
+  padding: var(--bezel);
+}
+.ipad-glass {
+  display: none;
+}
+.desk[data-mode='frame'] .ipad-glass {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border: calc(4.4 * var(--u)) solid transparent;
+  border-radius: var(--r-outer);
+  background:
+    linear-gradient(#030304, #030304) padding-box,
+    conic-gradient(
+        from 20deg,
+        #8b8d92,
+        #54565a 9%,
+        #3a3b3f 18%,
+        #77797e 25%,
+        #c9cbcf 27%,
+        #6b6d72 32%,
+        #3d3e42 45%,
+        #5a5c60 56%,
+        #35363a 68%,
+        #7b7d82 75%,
+        #d5d7da 77%,
+        #74767b 82%,
+        #4c4e52 92%,
+        #8b8d92
+      )
+      border-box;
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.45),
+    0 calc(2 * var(--u)) calc(5 * var(--u)) rgba(10, 14, 30, 0.2),
+    0 calc(26 * var(--u)) calc(54 * var(--u)) calc(-14 * var(--u)) rgba(10, 14, 30, 0.36),
+    0 calc(60 * var(--u)) calc(110 * var(--u)) calc(-30 * var(--u)) rgba(10, 14, 30, 0.32);
+}
+/* The front camera sits in the long edge, which is the top one in landscape. */
+.ipad-camera {
+  position: absolute;
+  top: calc(var(--bezel) / 2 - 4.4 * var(--u));
+  left: 50%;
+  width: calc(7.4 * var(--u));
+  height: calc(7.4 * var(--u));
+  margin: calc(-3.7 * var(--u));
+  border-radius: 50%;
+  background: radial-gradient(circle at 42% 38%, #38507e 0 12%, #17203a 30%, #0a0d16 62%, #14161c 100%);
+  box-shadow: 0 0 0 calc(1 * var(--u)) #0b0c0f;
+}
+.ipad:not([data-landscape]) .ipad-camera {
+  top: 50%;
+  left: auto;
+  right: calc(var(--bezel) / 2 - 4.4 * var(--u));
+}
+
+/* ===== Display ===== */
+.screen {
+  position: relative;
+  width: var(--sw);
+  height: var(--sh);
+  overflow: hidden;
+  isolation: isolate;
+  contain: strict;
+  border-radius: var(--r-screen);
+  background: #000;
+  color: var(--color-text-primary);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.wallpaper,
+.wallpaper-blur {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+.wallpaper img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: fade-in 0.4s ease both;
+}
+/* The blurred copy is a thumbnail stretched over the display, so dissolving
+   into it costs one opacity change instead of a full-screen blur per frame. */
+.wallpaper-blur {
+  z-index: 1;
+}
+.wallpaper-blur::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 12, 30, 0.22);
+}
+.home {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+.dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(9 * var(--u));
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.dimmer {
+  position: absolute;
+  inset: 0;
+  z-index: 300;
+  background: #000;
+  pointer-events: none;
+}
+
 /* ===== Status bar ===== */
 .status {
   position: absolute;
@@ -291,4 +433,18 @@
   color: #fff;
   font-size: 48px;
   font-weight: 600;
+}
+
+.leave-expanded {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  z-index: 10;
+  transform: translate(-50%, -160%);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }

@@ -188,7 +188,6 @@ export default function GameApp() {
   return (
     <AppShell
       title="Drift"
-      glyph="🎯"
       maxWidth={1040}
       right={
         <button

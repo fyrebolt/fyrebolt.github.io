@@ -85,7 +85,6 @@ export default function RetakeApp() {
   return (
     <AppShell
       title="Retake"
-      glyph="🎬"
       maxWidth={1100}
       right={
         <Button variant="ghost" onClick={() => setMuted((m) => !m)} aria-label={muted ? 'Unmute' : 'Mute'}>

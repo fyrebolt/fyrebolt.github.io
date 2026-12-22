@@ -14,54 +14,138 @@
     U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* ===== Design System: iOS-inspired, light ===== */
-
+/* ===== Design tokens =====
+   Apple's system palette. Light here, dark below under [data-theme='dark'];
+   settings.ts decides which. An app that sticks to these gets both for free. */
 @theme {
-  /* System font stack for the native feel */
   --font-sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial,
     sans-serif;
+  /* Games, and anything else that wants to be friendlier than a form. */
+  --font-rounded: ui-rounded, 'SF Pro Rounded', var(--font-sans);
   --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
 
-  /* Accent (iOS system colors) */
+  /* System colours */
   --color-accent: #007aff;
-  --color-accent-strong: #0a84ff;
-  --color-accent-press: #0063cc;
-  --color-primary-green: #34c759;
+  --color-accent-strong: #0a6fe0;
+  --color-accent-soft: rgba(0, 122, 255, 0.12);
+  --color-primary-red: #ff3b30;
+  --color-primary-orange: #ff9500;
   --color-primary-yellow: #ffcc00;
-  --color-primary-blue: #007aff;
+  --color-primary-green: #34c759;
   --color-primary-cyan: #32ade6;
+  --color-primary-blue: #007aff;
   --color-primary-indigo: #5856d6;
   --color-primary-pink: #ff2d55;
-  --color-primary-orange: #ff9500;
 
-  /* Surfaces — light grouped backgrounds */
-  --color-bg-primary: #eef0f4;
-  --color-bg-secondary: #f7f8fa;
+  /* The same green and red, dark enough to be read as text. */
+  --color-positive: #1f7a34;
+  --color-negative: #c9251b;
+
+  /* Surfaces: a grey page with white groups on it, or a plain white page. */
+  --color-bg-primary: #f2f2f7;
+  --color-bg-plain: #ffffff;
   --color-bg-surface: #ffffff;
   --color-bg-elevated: #ffffff;
-  --color-fill-secondary: #ecedf1;
 
-  /* Text */
+  /* Fills, for things that sit on any of those. */
+  --color-fill: rgba(118, 118, 128, 0.12);
+  --color-fill-strong: rgba(118, 118, 128, 0.2);
+  --color-fill-secondary: rgba(118, 118, 128, 0.12);
+
+  /* Text. All three pass AA on the grey page; `faint` is for chevrons and
+     placeholders, not for anything that has to be read. */
   --color-text-primary: #1c1c1e;
-  --color-text-secondary: #55555c;
-  --color-text-muted: #8e8e93;
+  --color-text-secondary: #545459;
+  --color-text-muted: #6e6e73;
+  --color-text-faint: #aeaeb4;
 
-  /* Frosted glass */
-  --color-glass-bg: rgba(255, 255, 255, 0.62);
-  --color-glass-border: rgba(255, 255, 255, 0.55);
-  --color-glass-hover: rgba(255, 255, 255, 0.82);
-  --color-hairline: rgba(60, 60, 67, 0.14);
+  --color-hairline: rgba(60, 60, 67, 0.16);
+  --color-border: rgba(60, 60, 67, 0.2);
+  --color-focus: rgba(0, 122, 255, 0.6);
 
-  /* Soft, layered shadows (no hard borders) */
-  --shadow-1: 0 1px 2px rgba(17, 24, 39, 0.06), 0 2px 8px rgba(17, 24, 39, 0.06);
-  --shadow-2: 0 4px 14px rgba(17, 24, 39, 0.1), 0 1px 3px rgba(17, 24, 39, 0.06);
-  --shadow-3: 0 12px 40px rgba(17, 24, 39, 0.16), 0 4px 12px rgba(17, 24, 39, 0.08);
-  --shadow-icon: 0 8px 20px rgba(17, 24, 39, 0.18);
+  /* Bars, sheets and popovers that show what is behind them. */
+  --color-glass-bg: rgba(255, 255, 255, 0.74);
+  --color-glass-border: rgba(60, 60, 67, 0.12);
+  --color-glass-hover: rgba(118, 118, 128, 0.1);
+  --color-bar: rgba(242, 242, 247, 0.78);
+  --color-bar-plain: rgba(255, 255, 255, 0.78);
 
-  /* Spring / iOS easings */
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* Depth is for things that float. Groups on a page don't: they lie flat. */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  --shadow-2: 0 4px 16px rgba(0, 0, 0, 0.1), 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+  --shadow-3: 0 18px 60px rgba(0, 0, 0, 0.22), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+
+  /* Motion. The first two are the system's own springs, sampled. */
+  --ease-pop: linear(
+    0, 0.097, 0.31, 0.548, 0.757, 0.914, 1.015, 1.067, 1.083, 1.078, 1.061, 1.041, 1.023, 1.009, 1,
+    0.995, 0.993, 0.993, 0.995, 0.998, 1
+  );
+  --ease-spring: linear(
+    0, 0.052, 0.169, 0.308, 0.447, 0.571, 0.677, 0.763, 0.83, 0.881, 0.919, 0.947, 0.966, 0.979,
+    0.988, 0.994, 0.998, 1
+  );
   --ease-out-ios: cubic-bezier(0.22, 0.61, 0.36, 1);
   --ease-in-out-ios: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+:root {
+  color-scheme: light;
+  /* Off the edge of the iPad. */
+  --desk: radial-gradient(120% 90% at 50% 38%, #ffffff, #f3f3f6 52%, #e6e7eb);
+  --widget: #ffffff;
+  --clock-face: #ffffff;
+  --clock-ink: #111113;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-accent: #0a84ff;
+  --color-accent-strong: #409cff;
+  --color-accent-soft: rgba(10, 132, 255, 0.22);
+  --color-primary-red: #ff453a;
+  --color-primary-orange: #ff9f0a;
+  --color-primary-yellow: #ffd60a;
+  --color-primary-green: #30d158;
+  --color-primary-cyan: #64d2ff;
+  --color-primary-blue: #0a84ff;
+  --color-primary-indigo: #7d7aff;
+  --color-primary-pink: #ff375f;
+  --color-positive: #30d158;
+  --color-negative: #ff6961;
+
+  --color-bg-primary: #000000;
+  --color-bg-plain: #000000;
+  --color-bg-surface: #1c1c1e;
+  --color-bg-elevated: #2c2c2e;
+
+  --color-fill: rgba(118, 118, 128, 0.26);
+  --color-fill-strong: rgba(118, 118, 128, 0.4);
+  --color-fill-secondary: rgba(118, 118, 128, 0.26);
+
+  --color-text-primary: #f5f5f7;
+  --color-text-secondary: #b4b4bb;
+  --color-text-muted: #98989f;
+  --color-text-faint: #636368;
+
+  --color-hairline: rgba(120, 120, 128, 0.32);
+  --color-border: rgba(120, 120, 128, 0.42);
+  --color-focus: rgba(64, 156, 255, 0.75);
+
+  --color-glass-bg: rgba(30, 30, 32, 0.74);
+  --color-glass-border: rgba(120, 120, 128, 0.28);
+  --color-glass-hover: rgba(118, 118, 128, 0.24);
+  --color-bar: rgba(0, 0, 0, 0.72);
+  --color-bar-plain: rgba(0, 0, 0, 0.72);
+
+  --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 4px 18px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+  --shadow-3: 0 18px 60px rgba(0, 0, 0, 0.66), 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+
+  --desk: radial-gradient(120% 90% at 50% 38%, #26272b, #131316 55%, #0a0a0c);
+  --widget: #1c1c1e;
+  --clock-face: #1c1c1e;
+  --clock-ink: #f5f5f7;
 }
 
 /* ===== Base ===== */
@@ -74,171 +158,134 @@
     padding: 0;
     box-sizing: border-box;
   }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
 }
 
 html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
+  background: #f3f3f6;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme='light']) {
+    background: #0a0a0c;
+  }
+}
+html[data-theme='dark'] {
+  background: #0a0a0c;
 }
 
 body {
   font-family: var(--font-sans);
   color: var(--color-text-primary);
-  background: var(--color-bg-primary);
-  overflow-x: hidden;
-  min-height: 100vh;
 }
 
-/* Soft ambient wallpaper used behind the home screen and app shells.
-   The gradient lives on a fixed pseudo-element so it stays put on scroll
-   without background-attachment:fixed jank. */
-.ios-wallpaper {
-  position: relative;
-  isolation: isolate;
+/* Out of sight until the pointer is over the thing it scrolls. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
 }
-.ios-wallpaper::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background:
-    radial-gradient(1100px 700px at 12% 8%, rgba(90, 200, 250, 0.28), transparent 60%),
-    radial-gradient(1000px 720px at 88% 12%, rgba(191, 90, 242, 0.22), transparent 60%),
-    radial-gradient(1200px 800px at 50% 100%, rgba(255, 159, 122, 0.2), transparent 60%),
-    linear-gradient(180deg, #eaf0fb 0%, #eef0f6 45%, #f3eef8 100%);
-}
-
-/* ===== Custom cursor: hide native only while our soft cursor is active ===== */
-html.ios-cursor,
-html.ios-cursor * {
-  cursor: none;
-}
-/* Keep a usable caret in text fields even with the custom cursor on. */
-html.ios-cursor input,
-html.ios-cursor textarea,
-html.ios-cursor [contenteditable='true'] {
-  cursor: text;
-}
-
-/* ===== Scrollbar (light, unobtrusive) ===== */
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(60, 60, 67, 0.22);
-  border-radius: 999px;
-  border: 3px solid transparent;
-  background-clip: content-box;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(60, 60, 67, 0.35);
-  background-clip: content-box;
+*:hover {
+  scrollbar-color: var(--color-text-faint) transparent;
 }
 
 ::selection {
-  background: rgba(0, 122, 255, 0.22);
-  color: var(--color-text-primary);
+  background: color-mix(in srgb, var(--color-accent) 26%, transparent);
 }
 
-/* ===== Shared iOS surfaces & utilities ===== */
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
 
-/* Frosted glass panel (bars, docks, sidebars). Pair with a squircle clip. */
+/* ===== Shared surfaces ===== */
+
+/* A bar, dock or sheet with whatever is behind it showing through. */
 .ios-glass {
   background: var(--color-glass-bg);
   backdrop-filter: saturate(180%) blur(24px);
   -webkit-backdrop-filter: saturate(180%) blur(24px);
-  box-shadow: var(--shadow-2), inset 0 0 0 0.5px var(--color-glass-border);
+  box-shadow: var(--shadow-2);
 }
 
-/* Solid elevated card. */
-/* Cards are used two ways: wrapped in <Squircle>, which clips a true
-   superellipse and drops this radius, and on a bare element that can't be
-   wrapped (a <form>, an <a> row). The radius is the fallback for the latter —
-   without it those cards render as hard-cornered rectangles. */
+/* A group on the page. Cards are used two ways: wrapped in <Squircle>, which
+   clips a continuous corner and drops this radius, and on a bare element that
+   can't be wrapped (a <form>, an <a> row), for which this is the fallback. */
 .ios-card {
   border-radius: 22px;
   background: var(--color-bg-surface);
-  box-shadow: var(--shadow-2);
 }
 
-/* Legacy class name still used by the video editor's panels — now an iOS card. */
+/* The video editor's name for the same thing. */
 .glass-card {
   background: var(--color-bg-surface);
-  border-radius: 18px;
-  box-shadow: var(--shadow-2);
+  border-radius: 16px;
 }
 
-.ios-hairline {
-  box-shadow: inset 0 -0.5px 0 var(--color-hairline);
-}
-
-/* Gradient text for accent headings (kept subtle on light). */
-.gradient-text {
-  background: linear-gradient(120deg, #007aff, #5856d6 55%, #32ade6);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-}
-
-/* Springy press affordance shared by tappable things. */
+/* Gives under the finger. */
 .ios-press {
-  transition: transform 0.32s var(--ease-spring), box-shadow 0.32s var(--ease-out-ios),
-    background-color 0.2s ease;
+  transition: scale 0.4s var(--ease-pop), background-color 0.2s ease, opacity 0.2s ease;
 }
 .ios-press:active {
-  transform: scale(0.94);
+  scale: 0.97;
+  transition-duration: 0.12s;
 }
 
-/* ===== Shared controls (used across the home screen, apps, and editor) ===== */
+/* ===== Shared controls ===== */
 
-/* Buttons */
+/* Buttons are capsules, and flat. */
 .ios-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  font-family: var(--font-sans);
-  font-weight: 600;
-  font-size: 15px;
-  line-height: 1;
-  padding: 11px 18px;
-  border-radius: 14px;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 17px;
   border: none;
-  color: var(--color-text-primary);
-  background: var(--color-fill-secondary);
+  border-radius: 999px;
+  background: var(--color-fill);
+  color: var(--color-accent);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
-  transition: transform 0.3s var(--ease-spring), background-color 0.18s ease,
-    box-shadow 0.25s var(--ease-out-ios), opacity 0.18s ease;
   user-select: none;
+  -webkit-user-select: none;
+  transition: scale 0.4s var(--ease-pop), background-color 0.16s ease, opacity 0.16s ease;
 }
-.ios-btn:active {
-  transform: scale(0.95);
+.ios-btn:hover:not(:disabled) {
+  background: var(--color-fill-strong);
+}
+.ios-btn:active:not(:disabled) {
+  scale: 0.96;
+  transition-duration: 0.1s;
 }
 .ios-btn:disabled {
-  opacity: 0.4;
+  opacity: 0.38;
   cursor: default;
-  transform: none;
 }
 .ios-btn-primary {
   background: var(--color-accent);
   color: #fff;
-  box-shadow: 0 4px 14px rgba(0, 122, 255, 0.35);
 }
 .ios-btn-primary:hover:not(:disabled) {
   background: var(--color-accent-strong);
 }
 .ios-btn-ghost {
   background: transparent;
-  color: var(--color-accent);
 }
 .ios-btn-ghost:hover:not(:disabled) {
-  background: rgba(0, 122, 255, 0.08);
+  background: var(--color-accent-soft);
 }
 
 /* Text / number inputs */
@@ -247,66 +294,66 @@ html.ios-cursor [contenteditable='true'] {
   font-family: var(--font-sans);
   font-size: 15px;
   color: var(--color-text-primary);
-  background: var(--color-fill-secondary);
+  background: var(--color-fill);
   border: none;
-  border-radius: 12px;
-  padding: 11px 13px;
+  border-radius: 11px;
+  padding: 10px 13px;
   outline: none;
-  transition: box-shadow 0.2s ease, background-color 0.2s ease;
+  transition: box-shadow 0.18s ease;
 }
 .ios-input::placeholder {
   color: var(--color-text-muted);
 }
 .ios-input:focus {
-  background: #fff;
-  box-shadow: 0 0 0 3.5px rgba(0, 122, 255, 0.25);
+  box-shadow: 0 0 0 3px var(--color-focus);
 }
 
-.ios-field-label {
-  display: block;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--color-text-secondary);
-  margin-bottom: 6px;
-}
-
-/* iOS range slider */
+/* Range slider: a thin track, filled up to a white thumb. */
 .ios-slider {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--color-fill-secondary);
-  outline: none;
+  height: 28px;
+  background: transparent;
+  outline-offset: 0;
+  border-radius: 99px;
   cursor: pointer;
+}
+.ios-slider::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 99px;
+  background: var(--color-fill-strong);
+}
+.ios-slider::-moz-range-track {
+  height: 5px;
+  border-radius: 99px;
+  background: var(--color-fill-strong);
+}
+.ios-slider::-moz-range-progress {
+  height: 5px;
+  border-radius: 99px;
+  background: var(--color-accent);
 }
 .ios-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
+  margin-top: -9.5px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
-  cursor: pointer;
-  transition: transform 0.15s var(--ease-spring);
-}
-.ios-slider::-webkit-slider-thumb:active {
-  transform: scale(1.12);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.26), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
 }
 .ios-slider::-moz-range-thumb {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border: none;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-  cursor: pointer;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.26), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
 }
 
-/* iOS switch (replaces checkboxes) */
+/* Switch (replaces checkboxes) */
 .ios-switch {
   position: relative;
   display: inline-block;
@@ -326,8 +373,8 @@ html.ios-cursor [contenteditable='true'] {
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  background: #e3e3e8;
-  transition: background-color 0.28s var(--ease-in-out-ios);
+  background: var(--color-fill-strong);
+  transition: background-color 0.24s ease;
 }
 .ios-switch .knob {
   position: absolute;
@@ -337,52 +384,64 @@ html.ios-cursor [contenteditable='true'] {
   height: 27px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
-  transition: transform 0.28s var(--ease-spring);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18), 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+  transition: translate 0.4s var(--ease-spring);
 }
 .ios-switch input:checked ~ .track {
   background: var(--color-primary-green);
 }
 .ios-switch input:checked ~ .knob {
-  transform: translateX(20px);
+  translate: 20px;
+}
+.ios-switch input:focus-visible ~ .track {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 /* Segmented control */
 .ios-segmented {
   display: inline-flex;
   padding: 2px;
-  gap: 2px;
-  border-radius: 12px;
-  background: var(--color-fill-secondary);
+  border-radius: 999px;
+  background: var(--color-fill);
 }
 .ios-segmented button {
   flex: 1;
+  min-height: 30px;
+  padding: 0 15px;
   border: none;
+  border-radius: 999px;
   background: transparent;
   color: var(--color-text-primary);
   font-family: var(--font-sans);
-  font-size: 14px;
-  font-weight: 600;
-  padding: 7px 14px;
-  border-radius: 10px;
-  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 500;
   white-space: nowrap;
-  transition: transform 0.25s var(--ease-spring), color 0.18s ease;
-}
-.ios-segmented button:active {
-  transform: scale(0.96);
+  cursor: pointer;
+  transition: background-color 0.2s ease;
 }
 .ios-segmented button[aria-pressed='true'],
 .ios-segmented button[aria-selected='true'] {
-  background: #fff;
-  box-shadow: var(--shadow-1);
+  background: var(--color-bg-elevated);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+  font-weight: 600;
 }
 
+/* ===== Reduced motion =====
+   The visitor's own setting, or the one in Control Center. */
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  ::before,
+  ::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+}
+:root[data-motion='reduced'] :is(*, ::before, ::after) {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
 }

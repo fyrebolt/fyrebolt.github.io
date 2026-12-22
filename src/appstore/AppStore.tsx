@@ -29,7 +29,7 @@ export default function AppStore() {
   const selected = projectById(selectedId);
 
   return (
-    <AppShell title="App Store" glyph="🛍️" maxWidth={960}>
+    <AppShell title="App Store" maxWidth={960}>
       {selected ? (
         <ProjectDetail project={selected} onBack={closeDetail} />
       ) : (

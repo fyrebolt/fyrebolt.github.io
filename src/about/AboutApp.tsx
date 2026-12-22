@@ -8,7 +8,7 @@ type SendState = 'idle' | 'sending' | 'success' | 'error';
 
 export default function AboutApp() {
   return (
-    <AppShell title="About Me" glyph="👋" maxWidth={720}>
+    <AppShell title="About Me" maxWidth={720}>
       <ProfileHeader />
 
       <Section title="About">
