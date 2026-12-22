@@ -57,6 +57,7 @@ import {
 } from '../render';
 import type { OutputSize } from '../types';
 import { SfxEngine } from '../sfx';
+import { settings, subscribeSettings } from '../../os/settings';
 import { poolById, fontByKey } from '../captions/fonts';
 import type { BoilFont } from '../captions/fonts';
 import type { CaptionEl } from '../captions/types';
@@ -172,6 +173,8 @@ export class Compositor {
 
   // audio
   private audioCtx: AudioContext | null = null;
+  private speakers: GainNode | null = null;
+  private unfollowVolume: (() => void) | null = null;
   private streamDest: MediaStreamAudioDestinationNode | null = null;
   private sfx: SfxEngine | null = null;
   /** One source+gain per VIDEO clip element (keyed by clip srcId), built for export. */
@@ -1140,11 +1143,30 @@ export class Compositor {
     return this.audioCtx;
   }
 
+  /**
+   * What everything that should be HEARD goes through: the iPad's own volume.
+   * The recorder's stream is fed separately, so turning this down, or off,
+   * changes nothing about the file that comes out.
+   */
+  private ensureSpeakers(): GainNode {
+    const ctx = this.ensureCtx();
+    if (!this.speakers) {
+      const speakers = ctx.createGain();
+      speakers.gain.value = settings().volume;
+      speakers.connect(ctx.destination);
+      this.unfollowVolume = subscribeSettings(() =>
+        speakers.gain.setTargetAtTime(settings().volume, ctx.currentTime, 0.02),
+      );
+      this.speakers = speakers;
+    }
+    return this.speakers;
+  }
+
   private ensureSfx(): void {
     const ctx = this.ensureCtx();
     if (!this.sfx) {
       this.sfx = new SfxEngine(ctx, this.getProject().sfxVolume);
-      this.sfx.output.connect(ctx.destination);
+      this.sfx.output.connect(this.ensureSpeakers());
       if (this.streamDest) this.sfx.output.connect(this.streamDest);
     }
   }
@@ -1178,7 +1200,7 @@ export class Compositor {
         const gain = ctx.createGain();
         gain.gain.value = 0; // driveClips brings the active clip up
         node.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.ensureSpeakers());
         gain.connect(dest);
         this.clipAudio.set(clip.srcId, { node, gain });
       } catch {
@@ -1211,7 +1233,7 @@ export class Compositor {
         const gain = ctx.createGain();
         gain.gain.value = 0; // driveMusic brings it up
         node.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.ensureSpeakers());
         gain.connect(dest);
         this.musicAudio.set(srcId, { node, gain });
       } catch {
@@ -1604,6 +1626,7 @@ export class Compositor {
         gain.disconnect();
       }
       this.streamDest?.disconnect();
+      this.unfollowVolume?.();
       void this.audioCtx?.close();
     } catch {
       /* ignore */
@@ -1611,6 +1634,8 @@ export class Compositor {
     this.clipAudio.clear();
     this.musicAudio.clear();
     this.audioCtx = null;
+    this.speakers = null;
+    this.unfollowVolume = null;
     this.streamDest = null;
     this.sfx = null;
   }
