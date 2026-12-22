@@ -27,7 +27,7 @@ export default function AppWindow({ id }: { id: string }) {
   const cover = useRef<HTMLDivElement>(null);
   const [overlay, setOverlay] = useState<HTMLElement | null>(null);
 
-  const active = useOS((s) => s.view === 'app' && s.front === id);
+  const active = useOS((s) => s.view === 'app' && s.front === id && !s.panel);
   const context = useMemo(() => ({ id, active, overlay }), [id, active, overlay]);
 
   useLayoutEffect(() => {

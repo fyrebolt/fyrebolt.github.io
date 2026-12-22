@@ -19,6 +19,8 @@ export default function HomeIndicator() {
 
   const down = (e: PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0 || pointer.current !== null) return;
+    // With something drawn down over the screen, the first swipe sends it back.
+    if (stage.state.panel) return stage.closePanel();
     pointer.current = e.pointerId;
     e.currentTarget.setPointerCapture(e.pointerId);
     const at = stage.toLocal(e);
@@ -57,11 +59,14 @@ export default function HomeIndicator() {
       // whose clicks arrive with no click count.
       onClick={(e) => {
         if (e.detail !== 0) return;
-        if (view === 'home') stage.openSwitcher();
+        if (stage.state.panel) stage.closePanel();
+        else if (view === 'home') stage.openSwitcher();
         else stage.goHome();
       }}
       onKeyDown={(e) => {
         if (e.key === 'ArrowUp') stage.openSwitcher();
+        // Those two turn the pages there.
+        else if (view === 'home') return;
         else if (e.key === 'ArrowLeft') stage.step(-1);
         else if (e.key === 'ArrowRight') stage.step(1);
         else return;
