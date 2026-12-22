@@ -94,6 +94,7 @@
   color: #fff;
   font-family: inherit;
   font-size: 17px;
+  line-height: 22px;
 }
 .gs .ios-btn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.24);
@@ -134,7 +135,7 @@
 /* The game is under way already. */
 .gs-scrim[data-leaving] {
   pointer-events: none;
-  animation: gs-gone 0.22s ease both;
+  animation: fade-out 0.22s ease both;
 }
 .gs-panel {
   width: min(320px, 100%);
@@ -302,11 +303,6 @@
 
 @keyframes gs-fade {
   from {
-    opacity: 0;
-  }
-}
-@keyframes gs-gone {
-  to {
     opacity: 0;
   }
 }

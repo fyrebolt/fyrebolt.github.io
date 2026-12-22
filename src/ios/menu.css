@@ -129,8 +129,7 @@
 }
 .alert-veil[data-leaving] {
   pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.16s ease;
+  animation: fade-out 0.16s ease both;
 }
 .alert h2,
 .alert p {
