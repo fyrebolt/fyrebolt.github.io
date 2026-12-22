@@ -1,0 +1,176 @@
+/* A menu over the app. See Menu.tsx. */
+.menu-veil {
+  position: absolute;
+  inset: 0;
+}
+.menu {
+  position: absolute;
+  z-index: 60;
+  min-width: 228px;
+  max-width: min(320px, calc(100% - 20px));
+  padding: 7px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--color-bg-elevated) 80%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(34px);
+  backdrop-filter: saturate(180%) blur(34px);
+  box-shadow: var(--shadow-3);
+  color: var(--color-text-primary);
+  outline: none;
+  animation: menu-in 0.42s var(--ease-spring);
+}
+.menu[data-leaving] {
+  pointer-events: none;
+  animation: menu-out 0.16s ease-in forwards;
+}
+.menu-item {
+  width: 100%;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 13px 7px 11px;
+  border: 0;
+  border-radius: 15px;
+  background: none;
+  color: inherit;
+  font-size: 15px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.menu-item > span {
+  flex: 1;
+}
+.menu-item small {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--color-fill);
+  outline: none;
+}
+.menu-item:active {
+  background: var(--color-fill-strong);
+}
+.menu-item:disabled {
+  background: none;
+  opacity: 0.4;
+  cursor: default;
+}
+.menu-item[data-danger] {
+  color: var(--color-primary-red);
+}
+.menu-item:not([aria-checked='true']) .menu-check {
+  visibility: hidden;
+}
+.menu-group + .menu-group,
+.menu-item + .menu-group,
+.menu-group + .menu-item {
+  position: relative;
+  margin-top: 13px;
+}
+:is(.menu-group, .menu-item) + .menu-group::before {
+  content: '';
+  position: absolute;
+  inset: -7px 11px auto;
+  border-top: 1px solid var(--color-hairline);
+}
+.menu-group h3 {
+  padding: 5px 11px 4px;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    scale: 0.5;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+@keyframes menu-out {
+  to {
+    opacity: 0;
+    scale: 0.86;
+  }
+}
+
+/* ===== An alert. See Alert.tsx. ===== */
+.alert-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  padding: 24px;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.26);
+  animation: fade-in 0.2s ease both;
+}
+:is(:root[data-theme='dark'], .always-dark) .alert-veil {
+  background: rgba(0, 0, 0, 0.48);
+}
+.alert {
+  width: min(320px, 100%);
+  padding: 22px 16px 16px;
+  border-radius: 34px;
+  background: color-mix(in srgb, var(--color-bg-elevated) 84%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(34px);
+  backdrop-filter: saturate(180%) blur(34px);
+  box-shadow: var(--shadow-3);
+  color: var(--color-text-primary);
+  animation: alert-in 0.4s var(--ease-spring);
+}
+.alert-veil[data-leaving] {
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.alert h2,
+.alert p {
+  padding: 0 8px;
+}
+.alert h2 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.3;
+}
+.alert p {
+  margin-top: 5px;
+  color: var(--color-text-secondary);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.alert-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+}
+.alert-buttons .ios-btn {
+  flex: 1;
+  min-height: 46px;
+  font-size: 16px;
+}
+.alert-buttons .ios-btn:not(.ios-btn-primary) {
+  color: var(--color-text-primary);
+}
+.alert-buttons [data-danger] {
+  background: var(--color-primary-red);
+}
+.alert-buttons [data-danger]:hover:not(:disabled) {
+  background: var(--color-primary-red);
+  filter: brightness(1.08);
+}
+@keyframes alert-in {
+  from {
+    opacity: 0;
+    scale: 1.14;
+  }
+}
