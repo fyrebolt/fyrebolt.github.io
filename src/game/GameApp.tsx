@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import AppShell from '../ios/AppShell';
 import { Button } from '../ios';
+import GameScreen from '../ios/GameScreen';
+import { useMuted } from '../ios/useMuted';
+import { isTouchscreen } from '../os/device';
+import { useAppActive } from '../os/hooks';
 import { createGame, type GameEvent, type GameHandle } from './engine';
 import { sfx } from './sfx';
 import { HARD_WARPS, WARP_BY_ID } from './warps';
@@ -47,22 +50,8 @@ export default function GameApp() {
       return NO_CHEATS;
     }
   });
-  const [muted, setMuted] = useState(() => {
-    try {
-      return localStorage.getItem(MUTE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-
-  useEffect(() => {
-    sfx.setMuted(muted);
-    try {
-      localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
-    } catch {
-      /* private mode — the preference just won't stick */
-    }
-  }, [muted]);
+  const [muted, toggleMute] = useMuted(MUTE_KEY, sfx);
+  const active = useAppActive();
 
   // --- Engine ---------------------------------------------------------------
 
@@ -98,6 +87,10 @@ export default function GameApp() {
     };
   }, []);
 
+  // Asleep whenever something else is in front: apps are never unmounted for
+  // being in the background, so nothing else would stop it.
+  useEffect(() => gameRef.current?.setActive(active), [active]);
+
   // Declared after the engine effect on purpose: effects run in order, so on
   // mount this fires once `gameRef` is populated and can do the arming itself.
   //
@@ -113,16 +106,9 @@ export default function GameApp() {
     gameRef.current?.benchWarps(cheats.yolo ? HARD_WARPS : []);
   }, [cheats]);
 
-  // While the game owns the pointer, the site's soft trailing cursor would sit
-  // frozen wherever the lock happened. Park it for the duration.
-  useEffect(() => {
-    const owned = hud.phase === 'playing';
-    document.documentElement.classList.toggle('game-owns-cursor', owned);
-    return () => document.documentElement.classList.remove('game-owns-cursor');
-  }, [hud.phase]);
-
   const startRun = useCallback(() => gameRef.current?.start(), []);
   const resumeRun = useCallback(() => gameRef.current?.resume(), []);
+  const pauseRun = useCallback(() => gameRef.current?.pause(), []);
   const startTutorial = useCallback(() => gameRef.current?.startTutorial(), []);
   const toMenu = useCallback(() => gameRef.current?.toMenu(), []);
 
@@ -130,6 +116,7 @@ export default function GameApp() {
   // or a lesson abandoned — without ever going back to the mouse.
   // ⌘K / Ctrl+K anywhere in Drift. Nothing in the interface points at it.
   useEffect(() => {
+    if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== 'k' || !(e.metaKey || e.ctrlKey) || e.altKey) return;
       e.preventDefault();
@@ -142,9 +129,10 @@ export default function GameApp() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hud.phase]);
+  }, [active, hud.phase]);
 
   useEffect(() => {
+    if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       const game = gameRef.current;
       if (!game) return;
@@ -174,7 +162,7 @@ export default function GameApp() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hud.phase, hud.locked, hud.tutorial, consoleOpen, toMenu, resumeRun, startRun]);
+  }, [active, hud.phase, hud.locked, hud.tutorial, consoleOpen, toMenu, resumeRun, startRun]);
 
   const overlayClick = hud.phase === 'paused' ? resumeRun : startRun;
 
@@ -185,131 +173,124 @@ export default function GameApp() {
   const tut = hud.tutorial;
   const teaching = tut !== null && tut.step < tut.total;
 
+  const playing = hud.phase === 'playing';
   return (
-    <AppShell
-      title="Drift"
-      maxWidth={1040}
+    <GameScreen
+      muted={muted}
+      onMute={toggleMute}
+      // There is no clicking anything while the game holds the pointer.
+      onPause={playing && !hud.locked ? pauseRun : undefined}
+      left={
+        !tut &&
+        hud.phase !== 'menu' && (
+          <>
+            <span className="gs-score">{hud.score.toLocaleString()}</span>
+            <span className="gs-sub">
+              Wave {hud.wave} · Best {hud.best.toLocaleString()}
+            </span>
+          </>
+        )
+      }
+      middle={
+        hud.phase !== 'menu' && (
+          <div className="gs-meter" aria-hidden>
+            {tut ? (
+              // Same bar, different quantity: lessons banked instead of seconds.
+              <div
+                key="lessons"
+                style={{ transform: `scaleX(${tut.step / tut.total})`, background: '#bf5af2' }}
+              />
+            ) : (
+              <div key="clock" ref={barRef} />
+            )}
+          </div>
+        )
+      }
       right={
-        <button
-          className="game-mute"
-          onClick={() => setMuted((m) => !m)}
-          aria-pressed={muted}
-          aria-label={muted ? 'Unmute' : 'Mute'}
-        >
-          {muted ? '🔇' : '🔊'}
-        </button>
+        <>
+          {playing && hud.locked && <kbd>esc</kbd>}
+          {!tut && hud.phase !== 'menu' && hud.combo > 1 && (
+            <span key={hud.combo} className="game-combo">
+              ×{hud.combo}
+            </span>
+          )}
+          {!tut && hud.phase !== 'menu' && (
+            <span className="game-shields" role="img" aria-label={`${hud.shields} hits left`}>
+              {[0, 1, 2].map((i) => (
+                <i key={i} data-on={i < hud.shields || undefined} />
+              ))}
+            </span>
+          )}
+        </>
       }
     >
-      <div className="game-stage">
-        <canvas ref={canvasRef} className="game-canvas" aria-label="Drift arena" />
+      <canvas ref={canvasRef} className="game-canvas" aria-label="Drift arena" />
 
-        <div className="game-timebar" aria-hidden>
-          {tut ? (
-            // Same bar, different quantity: lessons banked instead of seconds.
-            <div
-              key="lessons"
-              className="game-timebar-fill"
-              style={{ transform: `scaleX(${tut.step / tut.total})`, background: '#bf5af2' }}
-            />
-          ) : (
-            <div key="clock" ref={barRef} className="game-timebar-fill" />
-          )}
+      {!tut && (
+        <div className="gs-chips" aria-live="polite">
+          {hud.warps.map((w) => {
+            const def = WARP_BY_ID[w.id];
+            return (
+              <span
+                key={w.id}
+                className="gs-chip"
+                style={{ '--chip': def.color } as CSSProperties}
+                title={def.hint}
+              >
+                <b style={{ transform: `scaleX(${w.remaining / w.total})` }} />
+                <span>{def.name}</span>
+              </span>
+            );
+          })}
         </div>
+      )}
 
-        {!tut && (
-          <div className="game-hud" aria-hidden={hud.phase !== 'playing'}>
-            <div className="game-hud-left">
-              <span className="game-score">{hud.score.toLocaleString()}</span>
-              <span className="game-sub">
-                WAVE {hud.wave} · BEST {hud.best.toLocaleString()}
-              </span>
-            </div>
-            <div className="game-hud-right">
-              {hud.combo > 1 && <span className="game-combo">×{hud.combo}</span>}
-              <span className="game-shields">
-                {[0, 1, 2].map((i) => (
-                  <i key={i} className={i < hud.shields ? 'on' : ''} />
-                ))}
-              </span>
-            </div>
-          </div>
-        )}
+      {banner && (
+        <div
+          key={banner.key}
+          className="gs-banner"
+          style={{ '--chip': banner.color } as CSSProperties}
+          role="status"
+        >
+          <strong>{banner.name}</strong>
+          <span>{banner.hint}</span>
+        </div>
+      )}
 
-        {!tut && (
-          <div className="game-warps" aria-live="polite">
-            {hud.warps.map((w) => {
-              const def = WARP_BY_ID[w.id];
-              return (
-                <span
-                  key={w.id}
-                  className="game-chip"
-                  style={{ '--chip': def.color } as CSSProperties}
-                  title={def.hint}
-                >
-                  <b
-                    className="game-chip-fill"
-                    style={{ transform: `scaleX(${w.remaining / w.total})` }}
-                  />
-                  <span>{def.name}</span>
-                </span>
-              );
-            })}
-          </div>
-        )}
+      {teaching && <LessonCard step={tut.step} total={tut.total} />}
 
-        {banner && (
-          <div key={banner.key} className="game-banner" style={{ color: banner.color }} role="status">
-            <strong>{banner.name}</strong>
-            <span>{banner.hint}</span>
-          </div>
-        )}
-
-        {teaching && <LessonCard step={tut.step} total={tut.total} />}
-
-        {hud.phase !== 'playing' && (
-          <div
-            className="game-overlay"
-            // Only the backdrop restarts; clicks inside the card belong to the
-            // card's own button.
-            onClick={(e) => {
-              if (e.target === e.currentTarget) overlayClick();
-            }}
-          >
-            {hud.phase === 'menu' && (
-              <Menu onStart={startRun} onLearn={startTutorial} best={hud.best} />
-            )}
-            {hud.phase === 'paused' && (
-              <Paused
-                onResume={resumeRun}
-                onRestart={startRun}
-                onMenu={toMenu}
-                tutorial={hud.tutorial !== null}
-              />
-            )}
-            {hud.phase === 'over' &&
-              (hud.tutorial ? (
-                <TutorialDone onPlay={startRun} onRepeat={startTutorial} />
-              ) : (
-                <Over hud={hud} onAgain={startRun} onLearn={startTutorial} />
-              ))}
-          </div>
-        )}
-        {consoleOpen && (
-          <Console
-            state={cheats}
-            onState={setCheats}
-            onClose={() => setConsoleOpen(false)}
-          />
-        )}
-      </div>
-
-      <p className="game-footnote">
-        Drift takes your cursor with the Pointer Lock API and hands back a fake one, moved by the
-        <em> fraction</em> of the arena your hand covered — so the arena always feels the same size,
-        whatever the window is doing. Press <kbd>Esc</kbd> to give the cursor back, resume, or
-        restart.
-      </p>
-    </AppShell>
+      {!playing && (
+        <div
+          className="gs-scrim"
+          // Only the backdrop restarts; clicks inside the card belong to the
+          // card's own button.
+          onClick={(e) => {
+            if (e.target === e.currentTarget) overlayClick();
+          }}
+        >
+          {hud.phase === 'menu' && (
+            <Menu onStart={startRun} onLearn={startTutorial} best={hud.best} />
+          )}
+          {hud.phase === 'paused' && (
+            <Paused
+              onResume={resumeRun}
+              onRestart={startRun}
+              onMenu={toMenu}
+              tutorial={hud.tutorial !== null}
+            />
+          )}
+          {hud.phase === 'over' &&
+            (hud.tutorial ? (
+              <TutorialDone onPlay={startRun} onRepeat={startTutorial} />
+            ) : (
+              <Over hud={hud} onAgain={startRun} onLearn={startTutorial} />
+            ))}
+        </div>
+      )}
+      {consoleOpen && (
+        <Console state={cheats} onState={setCheats} onClose={() => setConsoleOpen(false)} />
+      )}
+    </GameScreen>
   );
 }
 
@@ -317,8 +298,8 @@ export default function GameApp() {
 
 /**
  * The persistent caption for the warp currently being taught. It sits inside
- * the arena rather than under it because under pointer lock the arena is the
- * whole world — a caption below the slab is a caption nobody reads.
+ * the arena because under pointer lock the arena is the whole world — a caption
+ * anywhere else is a caption nobody reads.
  */
 function LessonCard({ step, total }: { step: number; total: number }) {
   const lesson = LESSONS[step];
@@ -337,17 +318,21 @@ function LessonCard({ step, total }: { step: number; total: number }) {
       aria-live="polite"
     >
       <div className="game-lesson-bar">
-        <span className="game-lesson-step">
-          Lesson {step + 1} / {total}
-        </span>
-        <span className="game-lesson-exit">
-          <kbd>Esc</kbd> to leave
+        <strong>{name}</strong>
+        <span>
+          {step + 1} of {total}
         </span>
       </div>
-      <strong>{name}</strong>
       <em>{hint}</em>
       <p>{lesson.body}</p>
-      <span className="game-lesson-go">Collect the orb to continue</span>
+      <div className="game-lesson-bar">
+        <b>Collect the orb to continue</b>
+        {!isTouchscreen() && (
+          <span>
+            <kbd>esc</kbd> to leave
+          </span>
+        )}
+      </div>
     </div>
   );
 }
@@ -364,36 +349,89 @@ function Menu({
   best: number;
 }) {
   return (
-    <div className="game-card">
-      <h1 className="game-title">DRIFT</h1>
-      <p className="game-tag">Your cursor stops being yours.</p>
-      <ul className="game-rules">
+    <div className="gs-title game-title">
+      <h1>Drift</h1>
+      <p>Your cursor stops being yours.</p>
+      <ul className="gs-rules">
         <li>
-          <b>Collect</b> the cyan orbs — each one buys you time and builds a combo.
+          <OrbArt />
+          <b>Collect</b>
+          Cyan orbs buy you time and build a combo.
         </li>
         <li>
-          <b>Dodge</b> the red hunters. Three hits and the run is over.
+          <HunterArt />
+          <b>Dodge</b>
+          Red hunters. Three hits and the run is over.
         </li>
         <li>
-          <b>Adapt.</b> Every few seconds a warp rewrites how your hand maps to the cursor. The
-          floor grid always shows you the lie.
+          <WarpArt />
+          <b>Adapt</b>
+          Warps rewrite how your hand moves the cursor. The grid shows you the lie.
         </li>
       </ul>
-      <div className="game-actions">
+      <div className="gs-actions">
         <Button variant="primary" onClick={onStart}>
-          Take the cursor
+          Take the Cursor
         </Button>
-        <Button onClick={onLearn}>Learn the warps</Button>
+        <Button onClick={onLearn}>Learn the Warps</Button>
       </div>
-      {best > 0 && <p className="game-best">Best {best.toLocaleString()}</p>}
+      <p className="gs-hint">
+        {best > 0 && <>Best {best.toLocaleString()} · </>}
+        {isTouchscreen() ? (
+          'Drag anywhere to move'
+        ) : (
+          <>
+            <kbd>esc</kbd> gives it back
+          </>
+        )}
+      </p>
     </div>
   );
 }
 
+/* The three things on the floor, drawn as render.ts draws them. */
+function OrbArt() {
+  return (
+    <svg viewBox="-30 -30 60 60" aria-hidden>
+      <circle r="24" fill="#7ff0ff" opacity="0.1" />
+      <circle r="17" fill="#7ff0ff" opacity="0.14" />
+      <circle r="12.5" fill="none" stroke="#7ff0ff" strokeWidth="1.8" opacity="0.75" />
+      <circle r="6" fill="#e2fdff" />
+    </svg>
+  );
+}
+function HunterArt() {
+  const points = Array.from({ length: 6 }, (_, i) => {
+    const r = i % 2 ? 6.6 : 18;
+    const a = ((i * 60 - 78) * Math.PI) / 180;
+    return `${(Math.cos(a) * r).toFixed(1)},${(Math.sin(a) * r).toFixed(1)}`;
+  });
+  return (
+    <svg viewBox="-30 -30 60 60" aria-hidden>
+      <circle r="24" fill="#ff375f" opacity="0.12" />
+      <polygon points={points.join(' ')} fill="#18060e" stroke="#ff455a" strokeWidth="2" />
+      <circle r="3.2" fill="#ff788c" />
+    </svg>
+  );
+}
+function WarpArt() {
+  const lines = [-14, 0, 14];
+  return (
+    <svg viewBox="-30 -30 60 60" aria-hidden>
+      <g transform="rotate(24)" stroke="#bf5af2" strokeWidth="1.6" strokeLinecap="round">
+        {lines.map((v) => (
+          <path key={v} d={`M${v} -21V21M-21 ${v}H21`} opacity={v ? 0.45 : 1} />
+        ))}
+      </g>
+      <circle r="4.6" fill="#fff" />
+    </svg>
+  );
+}
+
 /**
- * Esc is the only pause gesture (see pointer.ts), so this card is where every
- * "I want out of this" lands: restart the run, or drop back to the title —
- * which is the one route from a run to the tutorial that isn't dying first.
+ * This card is where every "I want out of this" lands: restart the run, or
+ * drop back to the title — which is the one route from a run to the tutorial
+ * that isn't dying first.
  */
 function Paused({
   onResume,
@@ -407,41 +445,36 @@ function Paused({
   tutorial: boolean;
 }) {
   return (
-    <div className="game-card">
-      <h2 className="game-heading">Paused</h2>
-      <p className="game-tag">You have your cursor back.</p>
-      <div className="game-actions">
+    <div className="gs-panel">
+      <h2>Paused</h2>
+      <p>{isTouchscreen() ? 'Take your time.' : 'You have your cursor back.'}</p>
+      <div className="gs-actions">
         <Button variant="primary" onClick={onResume}>
           Resume
         </Button>
         {tutorial ? (
-          <Button onClick={onMenu}>Leave tutorial</Button>
+          <Button onClick={onMenu}>Leave Tutorial</Button>
         ) : (
           <>
             <Button onClick={onRestart}>Restart</Button>
-            <Button variant="ghost" onClick={onMenu}>
-              Menu
-            </Button>
+            <Button onClick={onMenu}>Quit to Menu</Button>
           </>
         )}
       </div>
-      <p className="game-best">{tutorial ? 'Esc again to leave' : 'Space to resume'}</p>
     </div>
   );
 }
 
 function TutorialDone({ onPlay, onRepeat }: { onPlay: () => void; onRepeat: () => void }) {
   return (
-    <div className="game-card">
-      <h2 className="game-heading">That's every warp</h2>
-      <p className="game-tag">
-        In a real run they arrive on a clock, up to three at once, and the hunters don't miss.
-      </p>
-      <div className="game-actions">
+    <div className="gs-panel">
+      <h2>That’s Every Warp</h2>
+      <p>In a real run they arrive on a clock, up to three at once, and the hunters don’t miss.</p>
+      <div className="gs-actions">
         <Button variant="primary" onClick={onPlay}>
-          Take the cursor
+          Take the Cursor
         </Button>
-        <Button onClick={onRepeat}>Run it again</Button>
+        <Button onClick={onRepeat}>Run It Again</Button>
       </div>
     </div>
   );
@@ -458,17 +491,17 @@ function Over({
 }) {
   const record = hud.score > 0 && hud.score >= hud.best;
   return (
-    <div className="game-card">
-      <h2 className="game-heading">{record ? 'New best' : 'Run over'}</h2>
-      <p className="game-final">{hud.score.toLocaleString()}</p>
-      <p className="game-tag">
+    <div className="gs-panel">
+      <h2>{record ? 'New Best' : 'Run Over'}</h2>
+      <p className="gs-big">{hud.score.toLocaleString()}</p>
+      <p>
         Wave {hud.wave} · Best {hud.best.toLocaleString()}
       </p>
-      <div className="game-actions">
+      <div className="gs-actions">
         <Button variant="primary" onClick={onAgain}>
-          Again
+          Play Again
         </Button>
-        <Button onClick={onLearn}>Learn the warps</Button>
+        <Button onClick={onLearn}>Learn the Warps</Button>
       </div>
     </div>
   );

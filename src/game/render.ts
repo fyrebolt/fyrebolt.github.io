@@ -76,7 +76,7 @@ export function draw(ctx: CanvasRenderingContext2D, st: GameState, view: View) {
   ctx.globalCompositeOperation = 'source-over';
 
   drawHunters(ctx, st);
-  drawPlayer(ctx, st, active);
+  if (st.phase !== 'menu') drawPlayer(ctx, st, active);
   drawVignette(ctx, st, A);
   drawPops(ctx, st, view, shakeX, shakeY);
 }
