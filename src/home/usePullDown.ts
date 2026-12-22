@@ -4,8 +4,8 @@ import { pulls } from '../os/pull';
 import { stage } from '../os/stage';
 import { isEditing } from './usePager';
 
-/** Travel, in px, before it is decided which way a drag is going. */
-const SLOP = 7;
+/** Travel, in px, before it is decided which way a drag is going. Fingers roll. */
+const SLOP = { mouse: 7, touch: 10 };
 /** A pause this long, in ms, and the next turn of the wheel is a new one. */
 const REST = 260;
 /** How far a wheel has to be turned, in px. One notch is about a hundred. */
@@ -41,7 +41,7 @@ export function usePullDown(
       if (!drag.pulling) {
         const dx = Math.abs(e.clientX - drag.x);
         const dy = e.clientY - drag.y;
-        if (Math.hypot(dx, dy) < SLOP) return;
+        if (Math.hypot(dx, dy) < (e.pointerType === 'mouse' ? SLOP.mouse : SLOP.touch)) return;
         if (dy < dx) {
           drag = null;
           return;

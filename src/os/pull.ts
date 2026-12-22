@@ -7,21 +7,23 @@
 // One of these moves one panel. It writes a single number to it, `--p`: 0 is
 // away, 1 is in place. What that looks like is the stylesheet's business.
 
-import { clamp, project, rubberband, VelocityTracker } from './gesture.ts';
-import { Spring, TRACK, type SpringParams } from './spring.ts';
+import { clamp, letGo, rubberband, VelocityTracker } from './gesture.ts';
+import { FrameClock, Spring, TRACK, type SpringParams } from './spring.ts';
 
 const IN: SpringParams = { response: 0.4, damping: 0.8 };
 const OUT: SpringParams = { response: 0.3, damping: 1 };
 
 /** Travel, in px, before a press counts as a pull. */
 const SLOP = 6;
+/** And past that, before it can be a flick. A tap in a hurry isn't one. */
+const REACH = 12;
 
 export class Pull {
   private readonly p = new Spring(0, 0.002);
   private readonly tracker = new VelocityTracker();
   private el: HTMLElement | null = null;
   private raf = 0;
-  private last = 0;
+  private readonly clock = new FrameClock();
   private drag: { y0: number; p0: number; moved: boolean } | null = null;
   /** Told how far down it is, every time that changes. */
   private follow: ((p: number) => void) | null = null;
@@ -73,9 +75,13 @@ export class Pull {
     const d = this.drag;
     this.drag = null;
     if (!d?.moved) return 'tap';
-    const v = clamp(this.tracker.at(t).y / this.distance, -12, 12);
-    this.p.velocity = v;
-    return this.p.value + project(v, 0.99) > 0.5 ? 'open' : 'shut';
+    const v = this.tracker.at(t).y;
+    this.p.velocity = clamp(v / this.distance, -12, 12);
+    // By where the finger had it, which on a slow machine is some way ahead of
+    // what has been drawn.
+    const at = this.p.target;
+    const flicked = Math.abs(at - d.p0) * this.distance > REACH;
+    return letGo(at, flicked ? v : 0) ? 'open' : 'shut';
   }
 
   cancel() {
@@ -92,13 +98,12 @@ export class Pull {
     // is about to be given the keyboard, and nothing hidden can have that.
     this.paint();
     if (this.raf) return;
-    this.last = 0;
+    this.clock.reset();
     this.raf = requestAnimationFrame(this.frame);
   }
 
   private frame = (now: number) => {
-    this.p.step(this.last ? Math.min(0.034, (now - this.last) / 1000) : 1 / 60);
-    this.last = now;
+    this.p.step(this.clock.tick(now));
     this.paint();
     this.raf = this.p.settled && !this.drag?.moved ? 0 : requestAnimationFrame(this.frame);
   };

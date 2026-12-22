@@ -53,6 +53,21 @@ export function project(velocity: number, deceleration = 0.995): number {
   return ((velocity / 1000) * deceleration) / (1 - deceleration);
 }
 
+/** Let go of at more than this, in px/s, something was thrown. */
+const FLICK = 320;
+
+/**
+ * Which of two ends something goes to when it is let go of. If it was thrown,
+ * the way it was thrown, however short a throw it was. If not, the nearer one.
+ *
+ * `at` is how far along the finger had it, from 0 to 1, and `velocity` how fast
+ * it was going towards 1, in px/s.
+ */
+export function letGo(at: number, velocity: number): 0 | 1 {
+  if (Math.abs(velocity) > FLICK) return velocity > 0 ? 1 : 0;
+  return at > 0.5 ? 1 : 0;
+}
+
 /** iOS's elastic edge: `over` px past the limit moves less and less, never past `size`. */
 export function rubberband(over: number, size: number, stiffness = 0.55): number {
   if (size <= 0) return 0;
@@ -86,11 +101,15 @@ export type PanOutcome = 'home' | 'switcher' | 'cancel' | 'previous' | 'next';
  *   hardly moved, or put back → nothing
  */
 export function resolvePan({ dx, up, vx, vUp, width, height }: PanSummary): PanOutcome {
-  const landX = dx + project(vx) * 0.6;
-  const low = up < height * 0.14 && vUp < 500;
-  if (low && Math.abs(landX) > width * 0.22 && Math.abs(landX) > up) {
-    // Dragging right uncovers what was to the left: the app before this one.
-    return landX > 0 ? 'previous' : 'next';
+  if (up < height * 0.14 && vUp < 500) {
+    // Sideways, away from where it started. Flicked back the other way, it stays.
+    const v = vx * Math.sign(dx);
+    const landX = Math.abs(dx) + project(v) * 0.6;
+    const flicked = v > FLICK && v > Math.abs(vUp);
+    if (flicked || (v > -FLICK && landX > width * 0.22 && landX > up)) {
+      // Dragging right uncovers what was to the left: the app before this one.
+      return dx > 0 ? 'previous' : 'next';
+    }
   }
   if (vUp < -160) return 'cancel';
   if (vUp > 380 && up + project(vUp) > height * 0.16) return 'home';

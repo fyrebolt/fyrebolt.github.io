@@ -87,6 +87,22 @@ export default function Search({ compact }: { compact: boolean }) {
     };
   }, [open]);
 
+  // The field can lose the keyboard: scrolling the results by finger puts a
+  // phone's away. Whatever is typed after that is still meant for it.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.activeElement === input.current) return;
+      if (e.key === 'Escape') stage.closePanel();
+      else if (/^[\p{L}\p{N}]$/u.test(e.key) || e.key === 'Backspace' || e.key === 'ArrowDown') {
+        input.current?.focus({ preventScroll: true });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
   useEffect(() => {
     if (at >= 0) document.getElementById(`hit-${at}`)?.scrollIntoView({ block: 'nearest' });
   }, [at]);
@@ -118,6 +134,10 @@ export default function Search({ compact }: { compact: boolean }) {
       aria-hidden={!open}
       inert={!open}
       onKeyDown={onKeyDown}
+      // Pressing on something in here doesn't take the keyboard from the field.
+      onMouseDown={(e) => {
+        if (e.target !== input.current) e.preventDefault();
+      }}
       onWheel={(e) => {
         // Down from the Home Screen with a wheel, and back up with one.
         if (!query && e.deltaY > 12) stage.closePanel();

@@ -7,8 +7,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CLOSE, OPEN, SETTLE, Spring, TRACK } from '../src/os/spring.ts';
-import { project, resolvePan, rubberband, VelocityTracker } from '../src/os/gesture.ts';
+import { CLOSE, FrameClock, OPEN, SETTLE, Spring, TRACK } from '../src/os/spring.ts';
+import { letGo, project, resolvePan, rubberband, VelocityTracker } from '../src/os/gesture.ts';
 
 const PRESETS = { TRACK, OPEN, CLOSE, SETTLE };
 const near = (got, want, within, what) =>
@@ -85,6 +85,40 @@ test('what follows a finger never overshoots; an app opening does, a little', ()
   assert.ok(furthest > 100 && furthest < 104, `${furthest}`);
 });
 
+// ===== Keeping time =====
+
+/** The steps taken for frames this many ms apart. */
+const steps = (...gaps) => {
+  const clock = new FrameClock();
+  let now = 5000;
+  return [clock.tick(now), ...gaps.map((ms) => clock.tick((now += ms)))].map((s) => Math.round(s * 1000));
+};
+
+test('frames that come on time are taken as they come', () => {
+  assert.deepEqual(steps(16, 17, 8, 8, 33), [17, 16, 17, 8, 8, 33]);
+});
+
+test('one late frame is waited for, not skipped over', () => {
+  // An app starting up holds everything for a moment. The window it is in should
+  // go on growing from where it was, not turn up nearly full size.
+  assert.deepEqual(steps(16, 180, 16, 16), [17, 16, 34, 16, 16]);
+  assert.deepEqual(steps(16, 180, 90, 16), [17, 16, 34, 34, 16], 'nor two');
+});
+
+test('where every frame is late, they count in full', () => {
+  // Or a slow computer would have everything in slow motion as well.
+  const slow = steps(...Array(12).fill(80));
+  assert.deepEqual(slow.slice(3), Array(10).fill(80));
+  assert.equal(Math.max(...steps(...Array(8).fill(2000))), 250, 'up to a point');
+});
+
+test('after a rest it starts from the beginning', () => {
+  const clock = new FrameClock();
+  for (let t = 0; t < 1000; t += 80) clock.tick(t);
+  clock.reset();
+  near(clock.tick(90000), 1 / 60, 1e-9, 's');
+});
+
 // ===== Speed =====
 
 test('speed is that of the last few moments, not of the whole drag', () => {
@@ -113,6 +147,21 @@ test('one event is not enough to have a speed', () => {
   assert.deepEqual(v.at(1), { x: 0, y: 0 });
 });
 
+// ===== Letting go =====
+
+test('something thrown goes the way it was thrown, however short the throw', () => {
+  assert.equal(letGo(0.04, 900), 1);
+  assert.equal(letGo(0.96, -900), 0);
+  assert.equal(letGo(0.7, -900), 0, 'even from nearer the other end');
+});
+
+test('something let go of slowly goes to the nearer end', () => {
+  assert.equal(letGo(0.4, 0), 0);
+  assert.equal(letGo(0.6, 0), 1);
+  assert.equal(letGo(0.4, 120), 0, 'a little speed isn’t a throw');
+  assert.equal(letGo(0.6, -120), 1);
+});
+
 // ===== What a swipe on the Home bar meant =====
 
 const IPAD = { width: 1180, height: 820 };
@@ -130,6 +179,9 @@ test('swipes on the Home bar mean what they mean on an iPad', () => {
     ['along it, to the left', { dx: -420, up: 12 }, 'next'],
     ['a flick to the right', { dx: 110, up: 4, vx: 2200 }, 'previous'],
     ['a flick to the left', { dx: -110, up: 4, vx: -2200 }, 'next'],
+    ['a short one', { dx: 40, up: 3, vx: 1000 }, 'previous'],
+    ['a short one to the left', { dx: -40, up: 3, vx: -1000 }, 'next'],
+    ['a long way across, and flicked back', { dx: 420, up: 6, vx: -900 }, 'cancel'],
     ['a nudge to the right', { dx: 20, up: 2, vx: 60 }, 'cancel'],
     ['up and across, fast', { dx: 200, up: 260, vx: 900, vUp: 1600 }, 'home'],
   ];
