@@ -988,8 +988,8 @@ The pieces are in [`src/os/`](src/os):
   stepped once a frame and written straight to the elements, because a finger dragging
   an app has no time for a render in between.
 - **[`gesture.ts`](src/os/gesture.ts)** and **[`spring.ts`](src/os/spring.ts)** are the
-  feel of it: a swipe is judged by where it was heading and not only by where it
-  stopped, and whatever moves can be caught and thrown again on its way.
+  feel of it: a flick counts by its direction however short it was, a slow drag by where
+  it stopped, and whatever moves can be caught and thrown again on its way.
 - **[`layout.ts`](src/os/layout.ts)** is the sizes, measured off Apple's own
   screenshots. The unit is `u`, one of an iPad's points at whatever size the iPad is
   being drawn, and CSS has it too: an icon is `calc(68 * var(--u))` from a laptop to a
@@ -1061,9 +1061,10 @@ that way, and nothing on the screen is there for decoration.
   into [`src/ios/glyphs.ts`](src/ios/glyphs.ts).
 - App-specific styles sit next to each app (e.g. `src/home/home.css`). Camera Classic
   also uses Tailwind utility classes for layout.
-- **Write `backdrop-filter` without its `-webkit-` twin.** The build adds the prefix
-  itself, and given both it throws away the one Chrome and Firefox read, so the glass
-  loses its blur only once it is live. A test looks out for it.
+- **Two things the build gets wrong**, so they look right until the site is live. Write
+  `backdrop-filter` without its `-webkit-` twin: given both, it throws away the one
+  Chrome and Firefox read. And never put `transform` in the same rule as `translate`,
+  `scale` or `rotate`: it throws those away too. A test looks out for both.
 - **Everything holds still for people who ask it to.** One rule at the end of
   `src/index.css` sees to every CSS transition and animation. Anything moved by a script
   has to ask [`reducedMotion()`](src/os/settings.ts) itself.
