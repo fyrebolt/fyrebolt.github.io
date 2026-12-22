@@ -1,0 +1,35 @@
+/* ===== The iPad =====
+
+   Sizes in here are in `--u`: one point of an 11-inch iPad, at whatever size
+   it is being drawn. The proportions — bezel, corners, status bar, Home
+   indicator — are measured off Apple's own iPadOS 26 press images. */
+
+/* ===== App artwork ===== */
+.art {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  clip-path: url(#icon-shape);
+}
+.art-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.art-edge {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.art-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(#9a9ca3, #6c6e75);
+  color: #fff;
+  font-size: 48px;
+  font-weight: 600;
+}
