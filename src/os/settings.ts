@@ -159,7 +159,15 @@ export const resolvedTheme = () => themeOf(current);
  */
 export function applySettings() {
   const root = document.documentElement;
-  root.dataset.theme = resolvedTheme();
+  const theme = resolvedTheme();
+  if (root.dataset.theme !== theme) {
+    const running = new Set(document.getAnimations?.());
+    root.dataset.theme = theme;
+    // Buttons and rows ease into another colour, but that is for pressing them. Left to
+    // it, every one in every open app would now do so, under a page already dissolving.
+    for (const a of document.getAnimations?.() ?? [])
+      if (a instanceof CSSTransition && !running.has(a)) a.cancel();
+  }
   if (current.reduceMotion) root.dataset.motion = 'reduced';
   else delete root.dataset.motion;
 }

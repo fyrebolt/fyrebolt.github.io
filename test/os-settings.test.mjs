@@ -17,6 +17,7 @@ globalThis.window = {
 };
 
 const {
+  applySettings,
   DEFAULTS,
   DIMMEST,
   parseSettings,
@@ -138,6 +139,36 @@ test('the page dissolves into another theme, and what was asked for last is what
 
   delete globalThis.document;
   reset();
+});
+
+test('another theme doesn’t set off every button’s own transition', () => {
+  globalThis.CSSTransition = class {
+    cancelled = false;
+    cancel() {
+      this.cancelled = true;
+    }
+  };
+  const pressed = new CSSTransition(); // By a finger, a moment ago.
+  const row = new CSSTransition();
+  const spinner = { cancel: () => assert.fail('not a transition') };
+  const running = [pressed];
+  const dataset = new Proxy(
+    { theme: 'light' },
+    { set: (d, k, v) => (k === 'theme' && running.push(row, spinner), Reflect.set(d, k, v)) },
+  );
+  globalThis.document = { documentElement: { dataset }, getAnimations: () => [...running] };
+
+  applySettings();
+  assert.equal(running.length, 1, 'still light: nothing to do');
+  system.dark = true;
+  applySettings();
+  assert.equal(dataset.theme, 'dark');
+  assert.equal(row.cancelled, true);
+  assert.equal(pressed.cancelled, false);
+
+  system.dark = false;
+  delete globalThis.document;
+  delete globalThis.CSSTransition;
 });
 
 test('either switch for less motion is enough', () => {
