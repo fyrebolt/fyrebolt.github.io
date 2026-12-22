@@ -1,0 +1,50 @@
+/* One page over another. See Push.tsx. `--pull` is how far off the top one has
+   been dragged, 0 to 1, and only exists while it is being dragged. */
+.push {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+}
+.push-under,
+.push-over {
+  position: absolute;
+  inset: 0;
+}
+.push-under {
+  transition: translate 0.5s var(--ease-spring);
+}
+.push[data-open] .push-under {
+  translate: -28%;
+}
+/* Out of sight, so out of the way: nothing behind the page is worth drawing. */
+.push[data-open]:not([data-pulling]) .push-under {
+  visibility: hidden;
+  transition: translate 0.5s var(--ease-spring), visibility 0s 0.5s;
+}
+.push-over {
+  outline: none;
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.16);
+  animation: push-in 0.5s var(--ease-spring);
+}
+.push-over[data-leaving] {
+  animation: push-out 0.42s var(--ease-spring) forwards;
+}
+.push[data-pulling] .push-over {
+  translate: calc(var(--pull) * 100%);
+  animation: none;
+}
+.push[data-pulling] .push-under {
+  translate: calc((1 - var(--pull)) * -28%);
+  transition: none;
+}
+@keyframes push-in {
+  from {
+    translate: 100%;
+  }
+}
+@keyframes push-out {
+  to {
+    translate: 104%;
+  }
+}
