@@ -237,23 +237,6 @@ export function monthYear(iso: string | undefined): string {
   return d.toLocaleDateString([], { month: 'short', year: 'numeric' });
 }
 
-/**
- * Up to two initials for an avatar. LinkedIn is a real-names network, so these
- * read well — but ids arrive as slugs ("ada-lovelace-1a2b") whose trailing hash
- * is not a name, hence the filter for word-initial letters.
- */
-export function initialsOf(source: string): string {
-  const words = source
-    .replace(/^name:/, '')
-    .split(/[\s\-_.]+/)
-    .filter((w) => /^\p{L}/u.test(w));
-  if (words.length === 0) return source.slice(0, 1).toUpperCase() || '?';
-  return [words[0], words[1]]
-    .filter(Boolean)
-    .map((w) => w[0].toUpperCase())
-    .join('');
-}
-
 /** Nicely formatted relative "updated" string. */
 export function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -294,49 +277,17 @@ export function seriesValue(s: Snapshot, key: SeriesKey): number | null {
   return s.viewsRolling ?? null;
 }
 
-/** Snapshots within the last `days` (0 = all of them). */
+/**
+ * Snapshots within `days` of the latest one (0 = all of them). Counted back from
+ * the last reading rather than from today, or a tracker that has fallen behind
+ * would have nothing to show for its last month.
+ */
 export function filterRange(snapshots: Snapshot[], days: number): Snapshot[] {
-  if (!days) return snapshots;
-  const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+  if (!days || !snapshots.length) return snapshots;
+  const cutoff = Date.parse(snapshots[snapshots.length - 1].t) - days * 24 * 60 * 60 * 1000;
   const within = snapshots.filter((s) => new Date(s.t).getTime() >= cutoff);
   // Always keep at least the last two points so the graph never collapses.
   return within.length >= 2 ? within : snapshots.slice(-2);
-}
-
-export interface RangeStats {
-  current: number;
-  start: number;
-  delta: number;
-  peak: number;
-  low: number;
-}
-
-/** Stats for one series over the snapshots that fall within the last `days`. */
-export function statsForRange(snapshots: Snapshot[], days: number, key: SeriesKey): RangeStats {
-  const vals = filterRange(snapshots, days)
-    .map((s) => seriesValue(s, key))
-    .filter((v): v is number => v != null);
-  const current = vals.length ? vals[vals.length - 1] : 0;
-  const start = vals.length ? vals[0] : 0;
-  return {
-    current,
-    start,
-    delta: current - start,
-    peak: vals.length ? Math.max(...vals) : 0,
-    low: vals.length ? Math.min(...vals) : 0,
-  };
-}
-
-/**
- * The first day with a real reading, i.e. when tracking began.
- *
- * Connections reconstructed from the official export carry a date but no
- * follower count; the daily puller records one. That difference is the marker —
- * before this date the curve is inferred, after it it was measured.
- */
-export function trackingStartedAt(snapshots: Snapshot[]): string | null {
-  const first = snapshots.find((s) => typeof s.followers === 'number');
-  return first ? first.t : null;
 }
 
 // ===== Profile views =====
@@ -351,13 +302,6 @@ export function trackingStartedAt(snapshots: Snapshot[]): string | null {
  */
 export function viewerKey(v: ProfileView): string {
   return v.id ? `id:${v.id.toLowerCase()}` : `anon:${(v.label ?? 'someone').toLowerCase()}`;
-}
-
-/** Views that happened within the last `days` (0 = all of them). */
-export function viewsInRange(views: ProfileView[], days: number): ProfileView[] {
-  if (!days) return views;
-  const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
-  return views.filter((v) => new Date(v.t).getTime() >= cutoff);
 }
 
 export interface ViewStats {
@@ -427,14 +371,14 @@ export function groupViewsByDay(views: ProfileView[]): ViewDay[] {
 }
 
 /**
- * A continuous run of days ending today, oldest first — including the days with
- * no views at all, which a bare `groupViewsByDay` would omit and which the bar
- * chart needs in order to show a gap as a gap.
+ * A continuous run of days ending with the one `until` is in, oldest first —
+ * including the days with no views at all, which a bare `groupViewsByDay` would
+ * omit and which the bar chart needs in order to show a gap as a gap.
  */
-export function viewsPerDay(views: ProfileView[], days: number): ViewDay[] {
+export function viewsPerDay(views: ProfileView[], days: number, until: string): ViewDay[] {
   const byDay = new Map(groupViewsByDay(views).map((d) => [d.key, d]));
   const out: ViewDay[] = [];
-  const cursor = new Date();
+  const cursor = new Date(until);
   cursor.setHours(12, 0, 0, 0);
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date(cursor.getTime() - i * 24 * 60 * 60 * 1000);
