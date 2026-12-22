@@ -1074,6 +1074,9 @@ that way, and nothing on the screen is there for decoration.
   `backdrop-filter` without its `-webkit-` twin: given both, it throws away the one
   Chrome and Firefox read. And never put `transform` in the same rule as `translate`,
   `scale` or `rotate`: it throws those away too. A test looks out for both.
+- **Nothing big changes in a single frame.** Windows and pages move, cards fade, and
+  Dark Mode and the wallpaper dissolve from one to the next. The exceptions are iPadOS's
+  own: choosing a row in Settings swaps the page beside it on the spot.
 - **A page nobody is touching does nothing.** What moves by itself, like the clock's
   second hand, is a CSS or Web Animation of `transform` or `opacity`, which costs the
   page no work at all. A loop that draws has to stop when there is nothing new to draw.

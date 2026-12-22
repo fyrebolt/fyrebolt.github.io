@@ -18,11 +18,11 @@ import { isPlainClick } from './links';
 import { pulls } from './pull';
 import {
   DIMMEST,
-  prefersDark,
   prefersLessMotion,
   resolvedTheme,
   setSettings,
   setSilent,
+  toggleDark,
 } from './settings';
 import { stage } from './stage';
 import { usePull } from './usePull';
@@ -109,10 +109,7 @@ export default function ControlCenter() {
             glyph="moon"
             tint="#5e5ce6"
             on={dark}
-            // Back in step with the visitor's own system counts as following it again.
-            onChange={(on) =>
-              setSettings({ theme: on === prefersDark() ? 'auto' : on ? 'dark' : 'light' })
-            }
+            onChange={toggleDark}
             {...named('Dark Mode')}
           />
           {canFillScreen() ? (

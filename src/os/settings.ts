@@ -57,6 +57,7 @@ export function parseSettings(raw: string | null): Settings {
   };
 }
 
+/** What is on the page. */
 let current: Settings = (() => {
   try {
     return parseSettings(localStorage.getItem(KEY));
@@ -64,6 +65,9 @@ let current: Settings = (() => {
     return DEFAULTS;
   }
 })();
+
+/** What has been asked for, which `current` may be a frame or two behind. */
+let next = current;
 
 const listeners = new Set<() => void>();
 
@@ -77,13 +81,48 @@ export function subscribeSettings(fn: () => void): () => void {
 }
 
 export function setSettings(patch: Partial<Settings>) {
-  current = { ...current, ...patch };
+  next = { ...next, ...patch };
   try {
-    localStorage.setItem(KEY, JSON.stringify(current));
+    localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     /* private mode — it just won't stick */
   }
+  if (themeOf(next) === themeOf(current)) adopt();
+  else dissolve(adopt);
+}
+
+function adopt() {
+  current = next;
   for (const fn of [...listeners]) fn();
+}
+
+/**
+ * Do this, and have the page dissolve from how it looked before. All that takes is a
+ * picture of it, fading away over the page: a second one, of how it looks now, would be
+ * in the way of anyone pressing something in the meantime.
+ */
+function dissolve(change: () => void) {
+  if (typeof document === 'undefined' || !document.startViewTransition || document.hidden) {
+    change();
+    return;
+  }
+  const { style } = document.documentElement;
+  style.viewTransitionName = '';
+  const fade = document.startViewTransition(() => {
+    style.viewTransitionName = 'none';
+    change();
+  });
+  // Cut short, if another one starts.
+  fade.ready.catch(() => {});
+  void fade.finished.then(() => {
+    style.viewTransitionName = '';
+  });
+}
+
+/** Back in step with the visitor's own system counts as following it again. */
+export function toggleDark() {
+  const theme = themeOf(next) === 'dark' ? 'light' : 'dark';
+  setSettings({ theme: (theme === 'dark') === prefersDark() ? 'auto' : theme });
 }
 
 /** What the volume goes back to when it is no longer silent. */
@@ -106,11 +145,13 @@ export const reducedMotion = () => current.reduceMotion || prefersLessMotion();
 /** What the visitor's own system is set to. */
 export const prefersDark = () => mql('(prefers-color-scheme: dark)')?.matches ?? false;
 
-/** Light or dark, once "follow the visitor's own system" has been resolved. */
-export function resolvedTheme(): 'light' | 'dark' {
-  if (current.theme !== 'auto') return current.theme;
+function themeOf({ theme }: Settings): 'light' | 'dark' {
+  if (theme !== 'auto') return theme;
   return prefersDark() ? 'dark' : 'light';
 }
+
+/** Light or dark, once "follow the visitor's own system" has been resolved. */
+export const resolvedTheme = () => themeOf(current);
 
 /**
  * Put the settings CSS cares about where CSS can see them. Called before the
@@ -130,9 +171,8 @@ export function startSettings() {
   applied = true;
   subscribeSettings(applySettings);
   mql('(prefers-color-scheme: dark)')?.addEventListener('change', () => {
-    applySettings();
     // Nothing in here has changed, but what `auto` means has.
-    current = { ...current };
-    for (const fn of [...listeners]) fn();
+    next = { ...next };
+    dissolve(adopt);
   });
 }
