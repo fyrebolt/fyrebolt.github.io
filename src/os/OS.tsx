@@ -22,10 +22,12 @@ import { useOS, useSettings } from './hooks';
 import { followAppLink } from './links';
 import { onNavigate, startRouter } from './router';
 import Search from './Search';
+import { resolvedTheme } from './settings';
 import { stage } from './stage';
 import StatusBar from './StatusBar';
 import Switcher from './Switcher';
 import { usePull } from './usePull';
+import Wallpaper from './Wallpaper';
 import { wallpaperById } from './wallpapers';
 import './os.css';
 
@@ -69,7 +71,7 @@ export default function OS() {
   }, []);
   useEffect(followFullScreen, []);
 
-  useTabIdentity(wallpaper);
+  useTabIdentity(wallpaper, resolvedTheme());
 
   const windows = useOS((s) => s.windows);
   const view = useOS((s) => s.view);
@@ -128,12 +130,7 @@ export default function OS() {
             if (dockUp && !dock.current?.contains(e.target as Node)) stage.dismissDock();
           }}
         >
-          <div className="wallpaper" style={{ backgroundImage: `url(${paper.blur})` }}>
-            <picture key={paper.id}>
-              <source srcSet={paper.avif} type="image/avif" />
-              <img src={paper.webp} alt="" draggable={false} decoding="async" />
-            </picture>
-          </div>
+          <Wallpaper id={paper.id} />
           <div
             ref={blur}
             className="wallpaper-blur"
@@ -170,7 +167,7 @@ export default function OS() {
 }
 
 /** Keep the browser tab in step with what is on the screen. */
-function useTabIdentity(wallpaper: string) {
+function useTabIdentity(wallpaper: string, theme: 'light' | 'dark') {
   const front = useOS((s) => (s.view === 'app' ? s.front : null));
   useEffect(() => {
     const app = appById(front);
@@ -183,5 +180,5 @@ function useTabIdentity(wallpaper: string) {
         : app.background
       : wallpaperById(wallpaper).edge;
     meta.content = color.trim();
-  }, [front, wallpaper]);
+  }, [front, wallpaper, theme]);
 }

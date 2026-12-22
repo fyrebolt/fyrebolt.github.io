@@ -26,6 +26,7 @@ const {
   setSilent,
   settings,
   subscribeSettings,
+  toggleDark,
 } = await import('../src/os/settings.ts');
 
 const reset = () => setSettings(DEFAULTS);
@@ -84,6 +85,59 @@ test('“automatic” is whatever the visitor’s own system is', () => {
   assert.equal(resolvedTheme(), 'dark');
   reset();
   assert.equal(resolvedTheme(), 'light');
+});
+
+test('switching back to what the visitor’s own system is follows it again', () => {
+  toggleDark();
+  assert.equal(settings().theme, 'dark');
+  toggleDark();
+  assert.equal(settings().theme, 'auto');
+  system.dark = true;
+  toggleDark();
+  assert.equal(settings().theme, 'light');
+  toggleDark();
+  assert.equal(settings().theme, 'auto');
+  system.dark = false;
+  reset();
+});
+
+test('the page dissolves into another theme, and what was asked for last is what it gets', () => {
+  // The browser takes a picture of the page before it lets anything change.
+  const waiting = [];
+  globalThis.document = {
+    documentElement: { style: {} },
+    startViewTransition(change) {
+      waiting.push(change);
+      return { ready: Promise.reject(new Error('cut short')), finished: Promise.resolve() };
+    },
+  };
+  const picture = () => waiting.splice(0).forEach((change) => change());
+
+  toggleDark();
+  assert.equal(resolvedTheme(), 'light', 'not yet');
+  picture();
+  assert.equal(resolvedTheme(), 'dark');
+
+  // Again before it has been taken: that is a change of mind, and not the same wish twice.
+  toggleDark();
+  toggleDark();
+  picture();
+  assert.equal(resolvedTheme(), 'dark');
+
+  // Nothing asked for in the meantime is lost.
+  setSettings({ theme: 'light' });
+  setSettings({ volume: 0.2 });
+  picture();
+  assert.equal(resolvedTheme(), 'light');
+  assert.equal(settings().volume, 0.2);
+
+  // And nothing else has to wait for a picture.
+  setSettings({ volume: 0.4 });
+  assert.equal(waiting.length, 0);
+  assert.equal(settings().volume, 0.4);
+
+  delete globalThis.document;
+  reset();
 });
 
 test('either switch for less motion is enough', () => {
