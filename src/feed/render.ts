@@ -80,11 +80,26 @@ function glow(
   ctx.fill();
 }
 
-/** The column: a phone-shaped feed centred in whatever window it is given. */
+/** What the rail needs to itself on the right, and what that leaves on the left. */
+const GUTTER = 0.086;
+const EDGE = 0.034;
+
+/**
+ * The column: a phone-shaped feed centred in whatever window it is given. On an
+ * actual phone it moves over instead, or the rail would run down through it.
+ */
 function column(A: number) {
   const w = Math.min(0.92, Math.max(0.4, A - 0.36));
+  if ((A - w) / 2 < GUTTER) return { x: EDGE, w: A - EDGE - GUTTER };
   return { x: (A - w) / 2, w };
 }
+
+/**
+ * Everything is measured in screen heights, and on a phone held upright that is
+ * a lot of height for very little width. The words give way; the boxes, which
+ * the game is played with, stay as they are.
+ */
+const typeScale = (colW: number) => Math.min(1, colW / 0.66);
 
 interface CardBox {
   x: number;
@@ -111,8 +126,10 @@ interface CardBox {
  */
 function layoutCard(c: Card, sy: number, colX: number, colW: number): CardBox {
   const ar = 0.026;
-  const innerX = colX + CARD_PAD;
-  const innerW = colW - CARD_PAD * 2;
+  // Up and down it is part of the game. From side to side it can give a little.
+  const side = CARD_PAD * Math.max(0.55, typeScale(colW));
+  const innerX = colX + side;
+  const innerW = colW - side * 2;
   const handleY = sy + CARD_PAD + ar;
   const headlineY = handleY + ar + CARD_HEADLINE * 0.62;
   const barsY = headlineY + CARD_HEADLINE * 0.5;
@@ -322,6 +339,7 @@ function drawCardText(
   ctx.textBaseline = 'middle';
 
   const ui = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  const k = typeScale(col.w);
 
   for (const c of visible) {
     const sy = c.top - st.y;
@@ -331,30 +349,36 @@ function drawCardText(
     const px = (u: number) => (u + shakeX) * S;
     const py = (u: number) => (u + shakeY) * S;
 
-    ctx.textAlign = 'left';
-    ctx.font = `600 ${Math.round(S * 0.03)}px ${ui}`;
-    ctx.fillStyle = `rgba(${tint},${0.75 * alpha})`;
-    ctx.fillText(c.handle, px(b.ax + b.ar + 0.018), py(b.handleY));
-
+    // The badge first: the handle gets whatever it leaves.
+    let room = b.innerW - b.ar * 2 - 0.018;
     const badge = BADGE[c.kind];
     if (badge) {
       ctx.textAlign = 'right';
-      ctx.font = `700 ${Math.round(S * 0.023)}px ${ui}`;
+      ctx.font = `700 ${Math.round(S * 0.023 * k)}px ${ui}`;
       ctx.fillStyle = `rgba(${tint},${0.62 * alpha})`;
       ctx.fillText(badge, px(b.innerX + b.innerW), py(b.handleY));
-      ctx.textAlign = 'left';
+      room -= ctx.measureText(badge).width / S + 0.014;
     }
 
-    ctx.font = `${c.kind === 'bait' ? 800 : 600} ${Math.round(S * 0.045)}px ${ui}`;
+    ctx.textAlign = 'left';
+    ctx.font = `600 ${Math.round(S * 0.03 * k)}px ${ui}`;
+    ctx.fillStyle = `rgba(${tint},${0.75 * alpha})`;
+    ctx.fillText(lines(ctx, c.handle, room * S, 1)[0], px(b.ax + b.ar + 0.018), py(b.handleY));
+
+    // Smaller words leave room for a second line of them.
+    const small = k < 0.75;
+    const shout = c.kind === 'bait' ? 0.84 : 1;
+    const size = Math.round(S * Math.min(0.038, 0.045 * k) * shout);
+    ctx.font = `${c.kind === 'bait' ? 800 : 600} ${size}px ${ui}`;
     ctx.fillStyle =
       c.kind === 'bait'
         ? `rgba(255,140,150,${0.95 * alpha})`
         : `rgba(233,241,255,${0.94 * alpha})`;
-    ctx.fillText(
-      fit(ctx, c.kind === 'bait' ? c.headline.toUpperCase() : c.headline, b.innerW * S),
-      px(b.innerX),
-      py(b.headlineY),
-    );
+    const words = c.kind === 'bait' ? c.headline.toUpperCase() : c.headline;
+    const set = lines(ctx, words, b.innerW * S, small ? 2 : 1);
+    set.forEach((line, i) => {
+      ctx.fillText(line, px(b.innerX), py(b.headlineY) + (i - (set.length - 1) / 2) * size * 1.14);
+    });
   }
 
   // The ad's countdown, drawn last so it sits over its own card.
@@ -364,7 +388,7 @@ function drawCardText(
     if (card) {
       const b = layoutCard(card, card.top - st.y, col.x, col.w);
       ctx.textAlign = 'center';
-      ctx.font = `700 ${Math.round(S * 0.032)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.font = `700 ${Math.round(S * 0.032 * k)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
       ctx.fillStyle = 'rgba(216,180,255,0.92)';
       ctx.fillText(
         `SKIP IN ${Math.max(0, pin.left).toFixed(1)}s`,
@@ -375,6 +399,36 @@ function drawCardText(
   }
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+/** Measuring is the slow part of drawing words, and these are the same every frame. */
+const lineCache = new Map<string, string[]>();
+
+/** Broken into as few lines as will fit, at most `most`. What is left over is cut. */
+function lines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxPx: number,
+  most: number,
+): string[] {
+  const key = `${ctx.font}|${Math.round(maxPx)}|${most}|${text}`;
+  let out = lineCache.get(key);
+  if (!out) {
+    out = [];
+    let line = '';
+    for (const word of text.split(' ')) {
+      const longer = line ? `${line} ${word}` : word;
+      if (line && out.length < most - 1 && ctx.measureText(longer).width > maxPx) {
+        out.push(line);
+        line = word;
+      } else line = longer;
+    }
+    out.push(fit(ctx, line, maxPx));
+    // A window being resized asks for every width on the way.
+    if (lineCache.size > 500) lineCache.clear();
+    lineCache.set(key, out);
+  }
+  return out;
 }
 
 /** Truncate to fit a pixel width, with an ellipsis. */

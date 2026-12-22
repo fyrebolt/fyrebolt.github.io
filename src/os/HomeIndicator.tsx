@@ -1,4 +1,5 @@
 import { useRef, type PointerEvent } from 'react';
+import { capture } from './capture';
 import { useOS } from './hooks';
 import { stage } from './stage';
 
@@ -22,7 +23,7 @@ export default function HomeIndicator() {
     // With something drawn down over the screen, the first swipe sends it back.
     if (stage.state.panel) return stage.closePanel();
     pointer.current = e.pointerId;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    capture(e);
     const at = stage.toLocal(e);
     stage.panStart(at.x, at.y, e.timeStamp);
   };
