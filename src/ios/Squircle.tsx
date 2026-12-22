@@ -6,13 +6,11 @@ import {
   type ElementType,
   type ReactNode,
 } from 'react';
-import { squirclePath } from './geometry';
+import { continuousPath } from './geometry';
 
 interface SquircleProps {
-  /** Corner radius in px. Use a large value (or Infinity) for a pure app-icon superellipse. */
+  /** Corner radius in px. Infinity gives the app-icon shape. */
   radius?: number;
-  /** Superellipse exponent; higher = boxier. Defaults to the iOS-like 5. */
-  exponent?: number;
   className?: string;
   style?: CSSProperties;
   children?: ReactNode;
@@ -25,13 +23,11 @@ interface SquircleProps {
 }
 
 /**
- * Clips its content to a real continuous-corner squircle. Re-measures on
- * resize so the clip-path always matches the box — cards, panels and app
- * icons all use this rather than border-radius.
+ * Clips its content to iOS's continuous corners. Re-measures on resize so the
+ * clip always matches the box.
  */
 export default function Squircle({
   radius = 28,
-  exponent = 5,
   className,
   style,
   children,
@@ -48,16 +44,14 @@ export default function Squircle({
     const el = ref.current;
     if (!el) return;
     // Measure the *layout* box, never getBoundingClientRect(): the rect is
-    // scaled by any CSS transform in force (the icon-pop / launch-zoom
-    // animations, the iPad's entrance scale), while clip-path coordinates live
-    // in the element's own untransformed space. Measuring the rect mid-animation
-    // bakes a too-small squircle onto a full-size tile — the glyph then sits
-    // outside the visible clip, and nothing re-measures because the layout box
-    // never actually changed.
+    // scaled by any CSS transform in force (an app window on its way out of its
+    // icon), while clip-path coordinates live in the element's own
+    // untransformed space. Measuring the rect mid-flight bakes a too-small clip
+    // onto a full-size tile, and nothing re-measures afterwards because the
+    // layout box never actually changed.
     const update = (width: number, height: number) => {
       if (!width || !height) return;
-      const r = radius === Infinity ? Math.min(width, height) / 2 : radius;
-      setClip(`path('${squirclePath(width, height, r, exponent)}')`);
+      setClip(`path('${continuousPath(width, height, radius)}')`);
     };
     update(el.offsetWidth, el.offsetHeight);
     const ro = new ResizeObserver(([entry]) => {
@@ -68,7 +62,7 @@ export default function Squircle({
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [radius, exponent]);
+  }, [radius]);
 
   // `as` may be an anchor/button/etc.; keep the element type permissive so
   // href/onClick are valid without fighting per-tag prop unions.
@@ -84,10 +78,8 @@ export default function Squircle({
       style={{
         clipPath: clip,
         WebkitClipPath: clip,
-        // .ios-card carries a plain border-radius so it still looks like a card
-        // on a bare element. Once the real superellipse clip exists that radius
-        // has to go, or its circular corners would cut the squircle's bulge
-        // back into an ordinary rounded rectangle.
+        // Once the real clip exists a border-radius underneath it would cut its
+        // corners back into circles.
         borderRadius: clip ? 0 : undefined,
         ...style,
       }}

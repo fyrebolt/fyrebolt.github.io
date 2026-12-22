@@ -1,74 +1,55 @@
-// ===== Squircle geometry =====
+// ===== Continuous corners =====
 //
-// Real continuous-corner curvature (an iOS "squircle"), not a plain
-// border-radius. Each corner is a quarter of a superellipse
-// (|x|^n + |y|^n = 1), sampled into an SVG path. With radius = half the
-// shorter side this degenerates to the pure superellipse used for app icons;
-// with a smaller radius it's a smooth rounded rectangle for cards and panels.
-//
-// The exponent controls how "square" the curve is: ~5 matches Apple's icon
-// grid closely. Higher = boxier, lower = closer to a circle.
+// iOS never uses a plain rounded rectangle. A CSS border-radius goes from a
+// straight edge straight into a circular arc, and the eye picks up the join as
+// a faint bump; Apple's corners ease into the curve over about one and a half
+// times the radius instead. These are the control points UIKit itself uses
+// (`UIBezierPath(roundedRect:cornerRadius:)`), as multiples of the radius, so
+// the shape is the real one rather than a superellipse that resembles it.
 
-const DEFAULT_EXPONENT = 5;
+/** Where a corner starts to leave the edge. */
+const START = 1.528665;
+const C1 = 1.08849296;
+const C2 = 0.86840694;
+const X1 = 0.63149379;
+const Y1 = 0.07491139;
+const CX = 0.37282383;
+const CY = 0.16905956;
 
-/** One quarter-corner of the superellipse, from `steps` samples. */
-function corner(
-  cx: number,
-  cy: number,
-  r: number,
-  sx: number,
-  sy: number,
-  reverse: boolean,
-  n: number,
-  steps: number,
-): Array<[number, number]> {
-  const pts: Array<[number, number]> = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = (i / steps) * (Math.PI / 2);
-    const u = Math.pow(Math.cos(t), 2 / n); // 1 -> 0
-    const v = Math.pow(Math.sin(t), 2 / n); // 0 -> 1
-    pts.push([cx + sx * r * u, cy + sy * r * v]);
-  }
-  return reverse ? pts.reverse() : pts;
-}
+/** An app icon's corner radius, as a fraction of its size. */
+export const ICON_RADIUS = 0.2237;
 
 /**
- * SVG path `d` for a squircle rounded rectangle of `w`×`h` with corner
- * `radius`. Coordinates are absolute pixels, so pair it with `clip-path`
- * updated on resize (see <Squircle>).
+ * SVG path for a `w` x `h` rectangle with continuous corners. The radius is
+ * capped where opposite curves would meet; `Infinity` asks for the app-icon
+ * shape.
  */
-export function squirclePath(
-  w: number,
-  h: number,
-  radius: number,
-  exponent = DEFAULT_EXPONENT,
-  steps = 24,
-): string {
-  const r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
-  if (r <= 0) return `M0 0 H${w} V${h} H0 Z`;
-
-  // Corner centers, walking clockwise from the top-left.
-  const tr = corner(w - r, r, r, 1, -1, true, exponent, steps); // top-right: right edge -> top edge
-  const br = corner(w - r, h - r, r, 1, 1, false, exponent, steps); // bottom-right
-  const bl = corner(r, h - r, r, -1, 1, true, exponent, steps); // bottom-left
-  const tl = corner(r, r, r, -1, -1, false, exponent, steps); // top-left
-
-  const seq: Array<[number, number]> = [
-    [r, 0], // start on the top edge
-    [w - r, 0],
-    ...tr,
-    [w, h - r],
-    ...br,
-    [r, h],
-    ...bl,
-    [0, r],
-    ...tl,
-  ];
-
-  const [x0, y0] = seq[0];
-  let d = `M${x0.toFixed(2)} ${y0.toFixed(2)}`;
-  for (let i = 1; i < seq.length; i++) {
-    d += ` L${seq[i][0].toFixed(2)} ${seq[i][1].toFixed(2)}`;
-  }
-  return d + ' Z';
+export function continuousPath(w: number, h: number, radius: number, digits = 2): string {
+  const side = Math.min(w, h);
+  const r = Math.max(
+    0,
+    Math.min(radius === Infinity ? side * ICON_RADIUS : radius, side / 2 / START),
+  );
+  if (r <= 0) return `M0 0H${w}V${h}H0Z`;
+  const p = (x: number, y: number) => `${+x.toFixed(digits)} ${+y.toFixed(digits)}`;
+  const s = START * r;
+  const [a, b, x, y, c, d] = [C1 * r, C2 * r, X1 * r, Y1 * r, CX * r, CY * r];
+  return [
+    `M${p(s, 0)}L${p(w - s, 0)}`,
+    `C${p(w - a, 0)} ${p(w - b, 0)} ${p(w - x, y)}`,
+    `C${p(w - c, d)} ${p(w - d, c)} ${p(w - y, x)}`,
+    `C${p(w, b)} ${p(w, a)} ${p(w, s)}`,
+    `L${p(w, h - s)}`,
+    `C${p(w, h - a)} ${p(w, h - b)} ${p(w - y, h - x)}`,
+    `C${p(w - d, h - c)} ${p(w - c, h - d)} ${p(w - x, h - y)}`,
+    `C${p(w - b, h)} ${p(w - a, h)} ${p(w - s, h)}`,
+    `L${p(s, h)}`,
+    `C${p(a, h)} ${p(b, h)} ${p(x, h - y)}`,
+    `C${p(c, h - d)} ${p(d, h - c)} ${p(y, h - x)}`,
+    `C${p(0, h - b)} ${p(0, h - a)} ${p(0, h - s)}`,
+    `L${p(0, s)}`,
+    `C${p(0, a)} ${p(0, b)} ${p(y, x)}`,
+    `C${p(d, c)} ${p(c, d)} ${p(x, y)}`,
+    `C${p(b, 0)} ${p(a, 0)} ${p(s, 0)}Z`,
+  ].join('');
 }

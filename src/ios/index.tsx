@@ -11,7 +11,6 @@ import type {
 import Squircle from './Squircle';
 
 export { default as Squircle } from './Squircle';
-export { squirclePath } from './geometry';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 
