@@ -19,6 +19,7 @@ import { sfx } from './sfx';
 import { draw, type View } from './render';
 import { QUIRKS, QUIRK_BY_ID, transformScroll, type QuirkDef, type QuirkId } from './quirks';
 import { ZONE_Y } from './types';
+import { reducedMotion } from '../os/settings';
 import type { Card, CardKind, FeedState, HudSnapshot } from './types';
 
 // --- Tuning -----------------------------------------------------------------
@@ -100,6 +101,8 @@ export interface FeedHandle {
   toMenu(): void;
   pause(): void;
   resume(): void;
+  /** Whether the feed is in front. When it isn't, it pauses and stops drawing. */
+  setActive(on: boolean): void;
   destroy(): void;
   state(): FeedState;
 }
@@ -115,8 +118,7 @@ export function createFeed(canvas: HTMLCanvasElement, opts: FeedOptions): FeedHa
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('2D canvas is unavailable');
 
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const view: View = { w: 1, h: 1, dpr: 1, aspect: 1.6, reduceMotion };
+  const view: View = { w: 1, h: 1, dpr: 1, aspect: 1.6, reduceMotion: reducedMotion() };
 
   const st = freshState(loadBest());
   let raf = 0;
@@ -132,14 +134,20 @@ export function createFeed(canvas: HTMLCanvasElement, opts: FeedOptions): FeedHa
   // --- Sizing ---------------------------------------------------------------
 
   const resize = () => {
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
+    // The size it is laid out at, not the size it appears: the window it is in
+    // spends its first moments growing out of an icon.
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!w || !h) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    view.w = rect.width;
-    view.h = rect.height;
+    view.w = w;
+    view.h = h;
     view.dpr = dpr;
-    view.aspect = rect.width / rect.height;
+    view.aspect = w / h;
     st.aspect = view.aspect;
+    // A canvas left alone is 300 by 150 whatever CSS says, and gets stretched.
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
     // Draw straight away rather than waiting for the next frame: a resize can
     // land between animation frames, and a stretched slab of stale pixels is
     // worse than a frame's worth of work.
@@ -226,7 +234,7 @@ export function createFeed(canvas: HTMLCanvasElement, opts: FeedOptions): FeedHa
     st.pin = null;
     burst({ x: st.aspect / 2, y: ZONE_Y }, 44, '#ffffff', 1.1);
     ring({ x: st.aspect / 2, y: ZONE_Y }, 1.4, '#ff453a', 0.9, 0.012);
-    st.shake = reduceMotion ? 0 : 0.045;
+    st.shake = view.reduceMotion ? 0 : 0.045;
     st.flash = 1;
     st.flashColor = '255,69,58';
     sfx.over();
@@ -471,7 +479,7 @@ export function createFeed(canvas: HTMLCanvasElement, opts: FeedOptions): FeedHa
     card.meter = 1;
     st.shields--;
     st.combo = 0;
-    st.shake = reduceMotion ? 0 : 0.03;
+    st.shake = view.reduceMotion ? 0 : 0.03;
     st.flash = 0.85;
     st.flashColor = '255,69,58';
     burst(screenPos(card), 26, '#ff453a', 0.9);
@@ -543,7 +551,7 @@ export function createFeed(canvas: HTMLCanvasElement, opts: FeedOptions): FeedHa
     ring({ x: st.aspect / 2, y: ZONE_Y }, 1.5, def.color, 0.75, 0.01);
     st.flash = 0.7;
     st.flashColor = hexToRgb(def.color);
-    st.shake = reduceMotion ? 0 : 0.012;
+    st.shake = view.reduceMotion ? 0 : 0.012;
     sfx.quirk();
     opts.onEvent({ kind: 'quirk', quirk: def });
   }
@@ -573,7 +581,7 @@ export function createFeed(canvas: HTMLCanvasElement, opts: FeedOptions): FeedHa
   // --- Decoration -----------------------------------------------------------
 
   function burst(p: { x: number; y: number }, n: number, color: string, speed: number) {
-    if (reduceMotion) return;
+    if (view.reduceMotion) return;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       const s = speed * (0.3 + Math.random() * 0.7);
@@ -596,7 +604,7 @@ export function createFeed(canvas: HTMLCanvasElement, opts: FeedOptions): FeedHa
     life: number,
     width: number,
   ) {
-    if (reduceMotion) return;
+    if (view.reduceMotion) return;
     st.rings.push({ p: { ...p }, r: 0, max, life, maxLife: life, color, width });
   }
 
@@ -693,6 +701,20 @@ export function createFeed(canvas: HTMLCanvasElement, opts: FeedOptions): FeedHa
   };
   document.addEventListener('visibilitychange', onVisibility);
 
+  let awake = true;
+  function setActive(on: boolean) {
+    if (on === awake) return;
+    awake = on;
+    if (on) {
+      view.reduceMotion = reducedMotion();
+      prev = performance.now();
+      raf = requestAnimationFrame(frame);
+    } else {
+      pause();
+      cancelAnimationFrame(raf);
+    }
+  }
+
   pushHud(true);
 
   return {
@@ -700,6 +722,7 @@ export function createFeed(canvas: HTMLCanvasElement, opts: FeedOptions): FeedHa
     toMenu,
     pause,
     resume,
+    setActive,
     state: () => st,
     destroy() {
       cancelAnimationFrame(raf);
