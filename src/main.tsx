@@ -4,6 +4,7 @@ import './index.css'
 import { startFetchingAhead } from './os/ahead.ts'
 import { measureDevice } from './os/device.ts'
 import OS from './os/OS.tsx'
+import { startWatchingReleases } from './os/release.ts'
 import { startSettings } from './os/settings.ts'
 import { stage } from './os/stage.ts'
 
@@ -20,4 +21,5 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
+startWatchingReleases()
 startFetchingAhead()
