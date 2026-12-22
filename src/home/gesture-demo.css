@@ -1,0 +1,376 @@
+/* ===== A thumbnail iPad and a fingertip, acting out a gesture =====
+   Every loop is 3.4 seconds: the finger arrives, does it, and it is undone. */
+.demo {
+  position: relative;
+  width: calc(112 * var(--u));
+  height: calc(80 * var(--u));
+}
+.demo-screen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: calc(9 * var(--u));
+  background: linear-gradient(140deg, #3d6fd9, #2aa5d8);
+  box-shadow: 0 0 0 calc(3.5 * var(--u)) #17181b;
+}
+.demo-card {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(7 * var(--u));
+  background: #fff;
+}
+.demo-card.prev {
+  background: #cfe0ff;
+  opacity: 0;
+}
+/* Whatever is drawn over it: Control Center, Search or the Dock. */
+.demo-panel {
+  position: absolute;
+  opacity: 0;
+}
+.demo-bar {
+  position: absolute;
+  left: 34%;
+  right: 34%;
+  bottom: calc(3.5 * var(--u));
+  height: calc(2.5 * var(--u));
+  border-radius: 9px;
+  background: #1c1c1e;
+}
+.demo-finger {
+  position: absolute;
+  left: 50%;
+  bottom: calc(-5 * var(--u));
+  width: calc(19 * var(--u));
+  height: calc(19 * var(--u));
+  margin-left: calc(-9.5 * var(--u));
+  border-radius: 50%;
+  background: rgba(60, 64, 78, 0.42);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+}
+.demo[data-demo='home'] .demo-card.front {
+  animation: demo-home-card 3.4s infinite;
+}
+.demo[data-demo='home'] .demo-finger {
+  animation: demo-home-finger 3.4s infinite;
+}
+.demo[data-demo='switch'] .demo-card.front {
+  animation: demo-switch-card 3.4s infinite;
+}
+.demo[data-demo='switch'] .demo-card.prev {
+  animation: demo-switch-prev 3.4s infinite;
+}
+.demo[data-demo='switch'] .demo-finger {
+  animation: demo-switch-finger 3.4s infinite;
+}
+.demo[data-demo='slide'] .demo-card.front {
+  animation: demo-slide-card 3.4s infinite;
+}
+.demo[data-demo='slide'] .demo-card.prev {
+  opacity: 1;
+  animation: demo-slide-prev 3.4s infinite;
+}
+.demo[data-demo='slide'] .demo-finger {
+  animation: demo-slide-finger 3.4s infinite;
+}
+.demo:is([data-demo='control'], [data-demo='search']) .demo-card.front {
+  display: none;
+}
+.demo[data-demo='control'] .demo-panel {
+  top: 9%;
+  right: 6%;
+  width: 36%;
+  aspect-ratio: 1;
+  border-radius: calc(6 * var(--u));
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.92) 0 56%, transparent 62%) 0 0 / 33.33%
+    33.33%;
+  animation: demo-control-panel 3.4s infinite;
+}
+.demo[data-demo='control'] .demo-finger {
+  left: auto;
+  right: calc(2 * var(--u));
+  bottom: auto;
+  top: calc(-8 * var(--u));
+  animation: demo-down-finger 3.4s infinite;
+}
+.demo[data-demo='search'] .demo-panel {
+  top: 15%;
+  left: 17%;
+  right: 17%;
+  height: 17%;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.94);
+  animation: demo-search-panel 3.4s infinite;
+}
+.demo[data-demo='search'] .demo-finger {
+  bottom: 50%;
+  animation: demo-down-finger 3.4s infinite;
+}
+.demo[data-demo='dock'] .demo-panel {
+  bottom: 7%;
+  left: 22%;
+  right: 22%;
+  height: 19%;
+  border-radius: calc(5 * var(--u));
+  background:
+    radial-gradient(circle, #3d6fd9 0 46%, transparent 52%) 50% 50% / 25% 80% repeat-x,
+    #dfe5f0;
+  animation: demo-dock-panel 3.4s infinite;
+}
+.demo[data-demo='dock'] .demo-finger {
+  animation: demo-dock-finger 3.4s infinite;
+}
+@keyframes demo-home-card {
+  0%,
+  22% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  46%,
+  84% {
+    transform: translateY(-14%) scale(0.12);
+    opacity: 0;
+  }
+  85%,
+  92% {
+    transform: none;
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes demo-home-finger {
+  0% {
+    opacity: 0;
+    scale: 1.5;
+  }
+  12%,
+  22% {
+    opacity: 1;
+    scale: 1;
+    transform: none;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-290%);
+  }
+  50%,
+  100% {
+    opacity: 0;
+    transform: translateY(-330%);
+  }
+}
+@keyframes demo-switch-card {
+  0%,
+  20% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  46%,
+  82% {
+    transform: translate(17%, -4%) scale(0.5);
+  }
+  98%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes demo-switch-prev {
+  0%,
+  30% {
+    transform: translate(-110%, -4%) scale(0.5);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  54%,
+  82% {
+    transform: translate(-39%, -4%) scale(0.5);
+    opacity: 1;
+  }
+  98%,
+  100% {
+    transform: translate(-110%, -4%) scale(0.5);
+    opacity: 0;
+  }
+}
+@keyframes demo-switch-finger {
+  0% {
+    opacity: 0;
+    scale: 1.5;
+  }
+  10%,
+  20% {
+    opacity: 1;
+    scale: 1;
+    transform: none;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  42%,
+  70% {
+    opacity: 1;
+    scale: 1;
+    transform: translateY(-190%);
+  }
+  80%,
+  100% {
+    opacity: 0;
+    scale: 1.4;
+    transform: translateY(-190%);
+  }
+}
+@keyframes demo-slide-card {
+  0%,
+  20% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  48%,
+  88% {
+    transform: translateX(108%);
+    opacity: 1;
+  }
+  89%,
+  92% {
+    transform: none;
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes demo-slide-prev {
+  0%,
+  20% {
+    transform: translateX(-108%);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  48%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes demo-slide-finger {
+  0% {
+    opacity: 0;
+    scale: 1.5;
+    transform: translateX(-120%);
+  }
+  10%,
+  20% {
+    opacity: 1;
+    scale: 1;
+    transform: translateX(-120%);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1);
+  }
+  42% {
+    opacity: 1;
+    transform: translateX(150%);
+  }
+  52%,
+  100% {
+    opacity: 0;
+    transform: translateX(190%);
+  }
+}
+@keyframes demo-down-finger {
+  0% {
+    opacity: 0;
+    scale: 1.5;
+  }
+  10%,
+  20% {
+    opacity: 1;
+    scale: 1;
+    transform: none;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1);
+  }
+  44% {
+    opacity: 1;
+    transform: translateY(170%);
+  }
+  54%,
+  100% {
+    opacity: 0;
+    transform: translateY(190%);
+  }
+}
+@keyframes demo-control-panel {
+  0%,
+  22% {
+    opacity: 0;
+    transform: translateY(-45%) scale(0.8);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  46%,
+  84% {
+    opacity: 1;
+    transform: none;
+  }
+  94%,
+  100% {
+    opacity: 0;
+    transform: translateY(-20%) scale(0.9);
+  }
+}
+@keyframes demo-search-panel {
+  0%,
+  22% {
+    opacity: 0;
+    transform: translateY(-140%) scale(0.86);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  46%,
+  84% {
+    opacity: 1;
+    transform: none;
+  }
+  94%,
+  100% {
+    opacity: 0;
+    transform: translateY(-60%) scale(0.94);
+  }
+}
+@keyframes demo-dock-finger {
+  0% {
+    opacity: 0;
+    scale: 1.5;
+  }
+  12%,
+  22% {
+    opacity: 1;
+    scale: 1;
+    transform: none;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1);
+  }
+  38% {
+    opacity: 1;
+    transform: translateY(-90%);
+  }
+  48%,
+  100% {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+}
+@keyframes demo-dock-panel {
+  0%,
+  22% {
+    opacity: 1;
+    transform: translateY(170%);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  42%,
+  84% {
+    opacity: 1;
+    transform: none;
+  }
+  94%,
+  100% {
+    opacity: 1;
+    transform: translateY(170%);
+  }
+}
