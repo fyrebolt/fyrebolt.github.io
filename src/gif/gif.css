@@ -1,240 +1,171 @@
-/* ===== GIF Shop ===== */
-
-.gif-file-input {
-  display: none;
+/* ===== GIF Shop =====
+   The files on one side, how to convert them on the other. */
+.gif {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 372px;
+  align-items: start;
+  gap: 32px;
 }
 
-/* ===== Drop zone =====
-   The window is the real drop target (see the listeners in GifApp); this box
-   is the part that says so, and doubles as the file picker. */
-.gif-drop {
+/* ===== Nothing to do yet ===== */
+.gif-empty {
+  min-height: min(460px, 58cqh);
+  padding: 36px 30px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: clamp(22px, 5vh, 44px) 24px;
+  justify-content: center;
   text-align: center;
-  border-radius: 26px;
-  border: 2px dashed rgba(60, 60, 67, 0.22);
-  background: var(--color-glass-bg);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  cursor: pointer;
-  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.3s var(--ease-spring);
 }
-.gif-drop:hover {
-  border-color: rgba(0, 122, 255, 0.4);
-  background: var(--color-glass-hover);
+.gif-empty svg {
+  margin-bottom: 14px;
+  color: var(--color-text-faint);
 }
-.gif-drop:focus-visible {
-  outline: 3px solid var(--color-accent);
-  outline-offset: 3px;
+.gif-empty h2 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.018em;
 }
-.gif-drop.is-dragging {
-  border-color: var(--color-accent);
-  background: rgba(0, 122, 255, 0.1);
-  transform: scale(1.012);
-}
-.gif-drop-glyph {
-  font-size: 40px;
-  line-height: 1;
-  filter: drop-shadow(0 3px 6px rgba(17, 24, 39, 0.18));
-}
-.gif-drop-title {
-  font-size: 19px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-.gif-drop-sub {
-  max-width: 46ch;
-  font-size: 13px;
-  line-height: 1.5;
+.gif-empty p {
+  max-width: 40ch;
+  margin: 6px 0 22px;
   color: var(--color-text-secondary);
+  font-size: 15px;
+  line-height: 1.45;
+  text-wrap: balance;
 }
 
 /* ===== Settings ===== */
-.gif-settings {
-  margin-top: 20px;
-  padding: 16px 18px;
-  border-radius: 24px;
-  background: var(--color-bg-surface);
-  box-shadow: var(--shadow-1);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+.gif-setting + .gif-setting {
+  margin-top: 24px;
 }
-.gif-field-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin-bottom: 7px;
-  flex-wrap: wrap;
-}
-.gif-field-label {
-  font-size: 14px;
+.gif-setting h2 {
+  margin: 0 14px 8px;
+  font-size: 15px;
   font-weight: 600;
 }
-.gif-field-hint {
-  font-size: 12px;
+.gif-setting p {
+  margin: 7px 14px 0;
   color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.4;
 }
-.gif-settings-note {
-  font-size: 12px;
-  line-height: 1.55;
-  color: var(--color-text-secondary);
-  padding-top: 2px;
+.gif-setting .ios-segmented {
+  display: flex;
+}
+.gif-setting .ios-segmented button {
+  padding: 0 4px;
+}
+.gif-advice {
+  margin: 22px 0 0;
+  padding: 16px 14px 0;
   border-top: 1px solid var(--color-hairline);
-  margin-top: 2px;
-  padding-top: 12px;
 }
 
-/* ===== Queue ===== */
-.gif-queue {
-  margin-top: 20px;
-}
-.gif-queue-bar {
+/* ===== Files ===== */
+.gif-actions {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 10px;
+  gap: 18px;
 }
-.gif-queue-title {
+.gif-actions button {
+  border: 0;
+  background: none;
+  color: var(--color-accent);
   font-size: 15px;
-  font-weight: 650;
+  cursor: pointer;
 }
-.gif-queue-busy {
-  color: var(--color-text-muted);
-  font-weight: 500;
-}
-.gif-queue-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.gif-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.gif-actions button:active {
+  opacity: 0.5;
 }
 .gif-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
-  border-radius: 20px;
-  background: var(--color-bg-surface);
-  box-shadow: var(--shadow-1);
-  animation: gif-row-in 0.4s var(--ease-out-ios) both;
+  --row-inset: 86px;
+  padding-block: 12px;
 }
-.gif-row-error-state,
-.gif-row-error {
-  color: var(--color-primary-pink);
-}
-
-.gif-row-thumb {
+.gif-thumb {
   flex: none;
-  width: 58px;
-  height: 58px;
-  border-radius: 14px;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
   overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 24px;
-  background: var(--color-fill-secondary);
+  border-radius: 10px;
+  background: var(--color-fill);
+  color: var(--color-text-muted);
 }
-.gif-row-thumb img {
+.gif-thumb img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-
-.gif-row-main {
-  flex: 1 1 auto;
+.gif-what {
+  flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
-.gif-row-name {
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
+.gif-what b {
   overflow: hidden;
+  font-size: 16px;
+  font-weight: 500;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.gif-row-meta {
-  margin-top: 3px;
-  font-size: 12.5px;
-  color: var(--color-text-secondary);
+.gif-what small {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
-
+.gif-what small[data-bad] {
+  color: var(--color-negative);
+}
 .gif-progress {
-  margin-top: 8px;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--color-fill-secondary);
+  height: 4px;
+  margin-top: 6px;
   overflow: hidden;
+  border-radius: 99px;
+  background: var(--color-fill-strong);
 }
 .gif-progress > span {
   display: block;
   height: 100%;
-  border-radius: 3px;
+  border-radius: inherit;
   background: var(--color-accent);
-  transition: width 0.25s var(--ease-out-ios);
+  transition: width 0.25s ease;
 }
-
-.gif-row-actions {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.gif-row-actions .ios-btn {
+.gif-row .ios-btn {
   text-decoration: none;
 }
-.gif-row-remove {
-  border: none;
-  background: none;
-  cursor: pointer;
-  color: var(--color-text-muted);
-  font-size: 14px;
-  line-height: 1;
-  padding: 7px;
+.gif-remove {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
   border-radius: 50%;
-  transition: background-color 0.18s ease, color 0.18s ease;
+  background: var(--color-fill);
+  color: var(--color-text-muted);
+  cursor: pointer;
 }
-.gif-row-remove:hover {
-  background: var(--color-fill-secondary);
-  color: var(--color-text-primary);
-}
-
-.gif-note {
-  margin-top: 14px;
-  font-size: 13px;
-  color: var(--color-text-secondary);
+.gif-remove:hover {
+  background: var(--color-fill-strong);
 }
 
-@media (max-width: 560px) {
+@container app (max-width: 860px) {
+  .gif {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .gif-empty {
+    min-height: 320px;
+  }
+}
+@container app (max-width: 480px) {
   .gif-row {
-    flex-wrap: wrap;
+    gap: 11px;
   }
-  .gif-row-main {
-    flex-basis: calc(100% - 72px);
-  }
-  .gif-row-actions {
-    margin-left: auto;
-  }
-}
-
-@keyframes gif-row-in {
-  0% {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
+  .gif-row .ios-btn {
+    padding: 0 13px;
   }
 }
