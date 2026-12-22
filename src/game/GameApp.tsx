@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Button } from '../ios';
 import GameScreen from '../ios/GameScreen';
+import GameScrim from '../ios/GameScrim';
 import { useMuted } from '../ios/useMuted';
 import { isTouchscreen } from '../os/device';
 import { useAppActive } from '../os/hooks';
@@ -259,34 +260,22 @@ export default function GameApp() {
 
       {teaching && <LessonCard step={tut.step} total={tut.total} />}
 
-      {!playing && (
-        <div
-          className="gs-scrim"
-          // Only the backdrop restarts; clicks inside the card belong to the
-          // card's own button.
-          onClick={(e) => {
-            if (e.target === e.currentTarget) overlayClick();
-          }}
-        >
-          {hud.phase === 'menu' && (
-            <Menu onStart={startRun} onLearn={startTutorial} best={hud.best} />
-          )}
-          {hud.phase === 'paused' && (
-            <Paused
-              onResume={resumeRun}
-              onRestart={startRun}
-              onMenu={toMenu}
-              tutorial={hud.tutorial !== null}
-            />
-          )}
-          {hud.phase === 'over' &&
-            (hud.tutorial ? (
-              <TutorialDone onPlay={startRun} onRepeat={startTutorial} />
-            ) : (
-              <Over hud={hud} onAgain={startRun} onLearn={startTutorial} />
-            ))}
-        </div>
-      )}
+      <GameScrim onPress={overlayClick}>
+        {hud.phase === 'menu' ? (
+          <Menu onStart={startRun} onLearn={startTutorial} best={hud.best} />
+        ) : hud.phase === 'paused' ? (
+          <Paused
+            onResume={resumeRun}
+            onRestart={startRun}
+            onMenu={toMenu}
+            tutorial={hud.tutorial !== null}
+          />
+        ) : hud.phase !== 'over' ? null : hud.tutorial ? (
+          <TutorialDone onPlay={startRun} onRepeat={startTutorial} />
+        ) : (
+          <Over hud={hud} onAgain={startRun} onLearn={startTutorial} />
+        )}
+      </GameScrim>
       {consoleOpen && (
         <Console state={cheats} onState={setCheats} onClose={() => setConsoleOpen(false)} />
       )}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Button } from '../ios';
 import GameScreen from '../ios/GameScreen';
+import GameScrim from '../ios/GameScrim';
 import Glyph from '../ios/Glyph';
 import { useMuted } from '../ios/useMuted';
 import { isTouchscreen } from '../os/device';
@@ -143,59 +144,47 @@ export default function RetakeApp() {
 
       {/* Everything that waits for the player. Tapping anywhere gets on with it,
           as Space does. */}
-      {!rolling && phase !== 'cut' && (
-        <div
-          className="gs-scrim"
-          data-slate={phase === 'slate' || undefined}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) advance();
-          }}
-        >
-          {phase === 'slate' && <Slate hud={hud} onRoll={advance} />}
-
-          {phase === 'paused' && (
-            <div className="gs-panel">
-              <h2>Paused</h2>
-              <p>
-                {hud.levelName}, take {hud.take}
-              </p>
-              <div className="gs-actions">
-                <Button variant="primary" onClick={advance}>
-                  Resume
-                </Button>
-                <Button onClick={reshoot}>Reshoot the Scene</Button>
-              </div>
+      <GameScrim className={phase === 'slate' ? 'rt-waiting' : ''} onPress={advance}>
+        {phase === 'slate' ? (
+          <Slate hud={hud} onRoll={advance} />
+        ) : phase === 'paused' ? (
+          <div className="gs-panel">
+            <h2>Paused</h2>
+            <p>
+              {hud.levelName}, take {hud.take}
+            </p>
+            <div className="gs-actions">
+              <Button variant="primary" onClick={advance}>
+                Resume
+              </Button>
+              <Button onClick={reshoot}>Reshoot the Scene</Button>
             </div>
-          )}
-
-          {phase === 'wrap' && (
-            <div className="gs-panel rt-wrap">
-              <h2>That’s a Wrap</h2>
-              <p>
-                {hud.levelName}, in {hud.ghosts + 1} take{hud.ghosts ? 's' : ''}.
-              </p>
-              <div className="gs-actions">
-                <Button variant="primary" onClick={advance}>
-                  {hud.levelIndex + 1 < hud.levelCount ? 'Next Shot' : 'Back to the First Shot'}
-                </Button>
-                <Button onClick={reshoot}>Shoot It Again</Button>
-              </div>
+          </div>
+        ) : phase === 'wrap' ? (
+          <div className="gs-panel rt-wrap">
+            <h2>That’s a Wrap</h2>
+            <p>
+              {hud.levelName}, in {hud.ghosts + 1} take{hud.ghosts ? 's' : ''}.
+            </p>
+            <div className="gs-actions">
+              <Button variant="primary" onClick={advance}>
+                {hud.levelIndex + 1 < hud.levelCount ? 'Next Shot' : 'Back to the First Shot'}
+              </Button>
+              <Button onClick={reshoot}>Shoot It Again</Button>
             </div>
-          )}
-
-          {phase === 'out-of-takes' && (
-            <div className="gs-panel rt-out">
-              <h2>Out of Takes</h2>
-              <p>The stand-ins are in the wrong places. Shoot the scene again.</p>
-              <div className="gs-actions">
-                <Button variant="primary" onClick={reshoot}>
-                  Reshoot the Scene
-                </Button>
-              </div>
+          </div>
+        ) : phase === 'out-of-takes' ? (
+          <div className="gs-panel rt-out">
+            <h2>Out of Takes</h2>
+            <p>The stand-ins are in the wrong places. Shoot the scene again.</p>
+            <div className="gs-actions">
+              <Button variant="primary" onClick={reshoot}>
+                Reshoot the Scene
+              </Button>
             </div>
-          )}
-        </div>
-      )}
+          </div>
+        ) : null}
+      </GameScrim>
     </GameScreen>
   );
 }
