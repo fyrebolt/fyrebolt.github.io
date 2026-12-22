@@ -2,13 +2,12 @@ import type { ReactNode } from 'react';
 import { gameOfTheDay } from '../home/widgets/scenes';
 import { Back } from '../ios';
 import AppShell from '../ios/AppShell';
-import Glyph, { type GlyphName } from '../ios/Glyph';
-import { GLYPHS } from '../ios/glyphs';
 import Push from '../ios/Push';
 import AppArt from '../os/AppArt';
 import { appById, HOME_APPS } from '../os/apps';
 import { useAppPage, useNow } from '../os/hooks';
 import { stage } from '../os/stage';
+import ProjectIcon, { ProjectGlyph } from './ProjectIcon';
 import { PROJECTS, projectById, type Project } from './projects';
 import './appstore.css';
 
@@ -53,7 +52,9 @@ export default function AppStore() {
           {PROJECTS.map((p) => (
             <li key={p.id}>
               <button className="row" onClick={() => open(p.id)}>
-                <ProjectIcon project={p} className="row-icon" />
+                <span className="row-icon">
+                  <ProjectIcon project={p} />
+                </span>
                 <RowText name={p.name} detail={`${p.category} · ${p.tagline}`} />
                 <span className="get">Get</span>
               </button>
@@ -134,7 +135,9 @@ function ProductPage({ project, onBack }: { project: Project; onBack: () => void
     >
       <article className="product">
         <header className="product-head">
-          <ProjectIcon project={project} className="product-icon" />
+          <span className="product-icon">
+            <ProjectIcon project={project} />
+          </span>
           <div>
             <h1>{name}</h1>
             <p>{tagline}</p>
@@ -199,20 +202,4 @@ function Fact({ label, value, more }: { label: string; value: string; more?: str
       {more && <dd className="more">{more}</dd>}
     </div>
   );
-}
-
-function ProjectIcon({ project, className }: { project: Project; className: string }) {
-  return (
-    <span className={className}>
-      <span className="art project-icon" style={{ background: project.gradient }}>
-        <ProjectGlyph glyph={project.glyph} />
-      </span>
-    </span>
-  );
-}
-
-/** One of our own line icons if there is one by that name, otherwise whatever was typed. */
-function ProjectGlyph({ glyph, weight = 1.8 }: { glyph: string; weight?: number }) {
-  if (glyph in GLYPHS) return <Glyph name={glyph as GlyphName} size="1em" weight={weight} />;
-  return <span aria-hidden>{glyph}</span>;
 }
