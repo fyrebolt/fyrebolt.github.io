@@ -20,11 +20,18 @@ export interface AgentSession {
   forget: () => void;
 }
 
-export function useAgentSession(): AgentSession {
+/**
+ * Asking after the agent means a request to this very computer, which browsers
+ * put a permission prompt in front of. So nobody is asked unless `wanted`: they
+ * have gone to where its controls are, or have used it here before.
+ */
+export function useAgentSession(wanted: boolean): AgentSession {
   const [available, setAvailable] = useState<boolean | null>(null);
   const [token, setToken] = useState<string | null>(() => loadToken());
+  const ask = wanted || token !== null;
 
   useEffect(() => {
+    if (!ask) return;
     let stop = false;
     probeAgent().then((ok) => {
       if (!stop) setAvailable(ok);
@@ -32,7 +39,7 @@ export function useAgentSession(): AgentSession {
     return () => {
       stop = true;
     };
-  }, []);
+  }, [ask]);
 
   const remember = useCallback((value: string) => {
     saveToken(value);

@@ -12,6 +12,7 @@ import {
   type ScheduledPull,
 } from './agent';
 import type { AgentSession } from './agentSession';
+import Glyph from '../ios/Glyph';
 
 /**
  * The controls that only exist on the Mac running the pull:
@@ -262,45 +263,50 @@ export default function AgentControls({
         <>
           <RunningChip run={run} />
           <button
-            className="ios-btn ig-agent-btn ig-agent-stop"
+            className="ios-btn ig-btn-danger"
             disabled={stopping}
             onClick={() => setConfirmingStop((v) => !v)}
             aria-expanded={confirmingStop}
           >
-            ■ {stopping ? 'Stopping…' : 'Stop'}
+            <Glyph name="square" size={12} filled weight={3} />
+            {stopping ? 'Stopping…' : 'Stop'}
           </button>
         </>
       ) : (
         <>
           <button
-            className="ios-btn ios-btn-primary ig-agent-btn"
+            className="ios-btn ios-btn-primary"
             disabled={busy}
             onClick={() => request('pull')}
           >
-            ⟳ {busy ? 'Starting…' : 'Update now'}
+            <Glyph name="refresh-cw" size={15} weight={2.4} />
+            {busy ? 'Starting…' : 'Update Now'}
           </button>
           {/* An ordinary pull trusts the totals: if neither has moved since the
               last full read, it doesn't page the lists at all. This is the way
               to say the totals are lying — a follow and an unfollow on the same
               day net zero — so it pages them regardless. */}
           <button
-            className="ios-btn ig-agent-btn"
+            className="ios-btn"
             disabled={busy}
             onClick={() => request('repage')}
             title="Page both lists even though the follower and following totals haven’t moved"
           >
-            ⟳ Re-read lists
+            Re-read Lists
           </button>
         </>
       )}
 
-      <button className="ios-btn ig-agent-btn" onClick={picking ? () => setPicking(false) : openPicker}>
-        ⏱ Schedule…
+      <button className="ios-btn" onClick={picking ? () => setPicking(false) : openPicker}>
+        <Glyph name="clock" size={15} weight={2.4} />
+        Schedule…
       </button>
 
       {run && !run.running && (
         <span
-          className={`ig-agent-note ${run.cancelled ? '' : run.ok ? 'ok' : 'err'}`}
+          className="ig-agent-note"
+          data-up={(run.ok && !run.cancelled) || undefined}
+          data-down={(!run.ok && !run.cancelled) || undefined}
           role="status"
         >
           {run.cancelled
@@ -310,7 +316,7 @@ export default function AgentControls({
               : (run.error ?? 'Update failed.')}
         </span>
       )}
-      {note && <span className="ig-agent-note err">{note}</span>}
+      {note && <span className="ig-agent-note" data-down>{note}</span>}
 
       {confirmingStop && run?.running && (
         <div className="ig-agent-confirm" role="alertdialog" aria-label="Stop the running pull">
@@ -325,14 +331,14 @@ export default function AgentControls({
           </p>
           <div className="ig-agent-confirm-row">
             <button className="ios-btn ig-btn-danger" type="button" onClick={stopPull}>
-              Stop it
+              Stop It
             </button>
             <button
-              className="ios-btn ig-btn-quiet"
+              className="ios-btn ios-btn-ghost"
               type="button"
               onClick={() => setConfirmingStop(false)}
             >
-              Keep going
+              Keep Going
             </button>
           </div>
         </div>
@@ -370,7 +376,7 @@ export default function AgentControls({
             Unlock
           </button>
           <button
-            className="ios-btn ig-btn-quiet"
+            className="ios-btn ios-btn-ghost"
             type="button"
             onClick={() => {
               setAsking(null);
@@ -379,7 +385,7 @@ export default function AgentControls({
           >
             Cancel
           </button>
-          {unlockNote && <span className="ig-agent-note err">{unlockNote}</span>}
+          {unlockNote && <span className="ig-agent-note" data-down>{unlockNote}</span>}
         </form>
       )}
 
@@ -405,7 +411,7 @@ export default function AgentControls({
           <button className="ios-btn ios-btn-primary" type="submit" disabled={!chosen}>
             Schedule
           </button>
-          <button className="ios-btn ig-btn-quiet" type="button" onClick={() => setPicking(false)}>
+          <button className="ios-btn ios-btn-ghost" type="button" onClick={() => setPicking(false)}>
             Cancel
           </button>
           <span className="ig-agent-schedule-hint">
@@ -421,15 +427,15 @@ export default function AgentControls({
             Pull scheduled for <strong>{describeAt(armed.at)}</strong>
           </span>
           <button
-            className="ios-btn ig-btn-quiet"
+            className="ios-btn ios-btn-ghost"
             type="button"
             onClick={() => token && commitSchedule(token, null)}
           >
-            Cancel it
+            Cancel It
           </button>
         </div>
       )}
-      {schedNote && <span className="ig-agent-note err">{schedNote}</span>}
+      {schedNote && <span className="ig-agent-note" data-down>{schedNote}</span>}
     </>
   );
 }
@@ -444,7 +450,7 @@ function RunningChip({ run }: { run: AgentStatus }) {
     .filter(Boolean)
     .join(' · ');
   return (
-    <span className="ig-agent ig-agent-running" role="status">
+    <span className="ig-agent-running" role="status">
       <span className="ig-spinner" aria-hidden /> {run.phase}
       {counts ? ` — ${counts}` : ''}
     </span>
