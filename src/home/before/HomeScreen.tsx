@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import IpadFrame from '../ios/IpadFrame';
+import IpadFrame from '../../ios/IpadFrame';
 import AppIcon from './AppIcon';
 import { APPS, DOCK_APPS } from './apps';
 import { capacityFor, cellHeight, cellWidth, paginate, COL_GAP, ROW_GAP } from './layout';

@@ -1,4 +1,4 @@
-// Tests for src/home/layout.ts — how the home screen decides what fits.
+// Tests for src/home/before/layout.ts — how the home screen decides what fits.
 //
 // The bug these exist to prevent is a specific one: the home screen used to lay
 // out every app in one column-pair and let the result run off the bottom of the
@@ -17,7 +17,7 @@ import {
   paginate,
   COL_GAP,
   ROW_GAP,
-} from '../src/home/layout.ts';
+} from '../src/home/before/layout.ts';
 
 /** The space a cols x rows grid of `tile`-sized icons actually occupies. */
 function used({ cols, rows, tile }) {

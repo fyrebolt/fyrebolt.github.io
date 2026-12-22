@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import Squircle from '../ios/Squircle';
+import Squircle from '../../ios/Squircle';
 import AppGlyph from './AppGlyph';
 import type { HomeApp } from './apps';
 
