@@ -30,6 +30,11 @@ export class Pull {
   /** How far a finger goes to bring it all the way, in px. */
   distance = 280;
 
+  /** Something has hold of it, and is moving it. */
+  get held(): boolean {
+    return this.drag?.moved ?? false;
+  }
+
   attach(el: HTMLElement | null, follow: ((p: number) => void) | null = null) {
     this.el = el;
     this.follow = follow;

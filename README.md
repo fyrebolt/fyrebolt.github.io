@@ -31,7 +31,7 @@ All of it works with a finger, a mouse or a trackpad.
 | Open Control Center | Swipe down from the top right corner, or click the battery. |
 | Search | Swipe down on the Home Screen, or just start typing. <kbd>⌘K</kbd> / <kbd>Ctrl K</kbd> works too. |
 | Turn the Home Screen's pages | Swipe, scroll, press <kbd>←</kbd> / <kbd>→</kbd>, or use the dots above the Dock. |
-| See what an icon offers | Press and hold it, or right-click. |
+| See what an icon offers | Press and hold it, or right-click. A finger can slide straight on to its choice. |
 | Put away whatever is on top | <kbd>Esc</kbd> |
 
 An app that has been opened stays open. Leave Camera halfway through an edit or a

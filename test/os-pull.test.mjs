@@ -82,6 +82,22 @@ test('a press that hardly moves is a tap', () => {
   assert.equal(pull.end(30), 'tap');
 });
 
+test('it knows when something has hold of it', () => {
+  const pull = new Pull();
+  pull.attach(panel());
+  assert.equal(pull.held, false);
+  pull.start(0, 0);
+  assert.equal(pull.held, false, 'pressed, but not pulled yet');
+  pull.move(20, 16);
+  assert.equal(pull.held, true);
+  pull.end(32);
+  assert.equal(pull.held, false);
+  pull.start(0, 100, true);
+  assert.equal(pull.held, true, 'already known to be a pull');
+  pull.cancel();
+  assert.equal(pull.held, false);
+});
+
 test('a finger is followed, and one that goes too far is held back', () => {
   const pull = new Pull();
   const el = panel();

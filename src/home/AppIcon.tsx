@@ -3,6 +3,7 @@ import AppArt from '../os/AppArt';
 import type { AppDef } from '../os/apps';
 import { useIcon } from '../os/hooks';
 import { isPlainClick } from '../os/links';
+import { pulls } from '../os/pull';
 import { stage, type IconPlace } from '../os/stage';
 import IconMenu, { type Held } from './IconMenu';
 
@@ -29,7 +30,8 @@ export default function AppIcon({
   const art = useIcon<HTMLSpanElement>(app.id, place);
   const link = useRef<HTMLAnchorElement>(null);
   const [held, setHeld] = useState<Held | null>(null);
-  const press = useRef<{ x: number; y: number; timer: number } | null>(null);
+  /** The finger on it. */
+  const press = useRef<{ id: number; x: number; y: number; timer: number } | null>(null);
   /** The finger that opened the menu is still down. Lifting it isn't a tap. */
   const spent = useRef(false);
   const prefetch = () => void stage.load(app.id);
@@ -41,6 +43,7 @@ export default function AppIcon({
   useEffect(() => release, []);
 
   const hold = (byKeyboard = false) => {
+    const finger = press.current?.id;
     release();
     const screen = art.current?.closest<HTMLElement>('.screen');
     if (!screen || !art.current) return;
@@ -49,6 +52,7 @@ export default function AppIcon({
     setHeld({
       screen,
       byKeyboard,
+      finger,
       rect: {
         cx: r.left + r.width / 2 - s.left,
         cy: r.top + r.height / 2 - s.top,
@@ -64,6 +68,7 @@ export default function AppIcon({
     spent.current = false;
     if (e.pointerType === 'mouse' || !e.isPrimary) return;
     press.current = {
+      id: e.pointerId,
       x: e.clientX,
       y: e.clientY,
       timer: window.setTimeout(() => {
@@ -74,7 +79,7 @@ export default function AppIcon({
   };
   const move = (e: PointerEvent) => {
     const p = press.current;
-    if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > WANDER) release();
+    if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > WANDER) window.clearTimeout(p.timer);
   };
   const click = (e: MouseEvent) => {
     if (spent.current) {
@@ -102,11 +107,15 @@ export default function AppIcon({
         onPointerMove={move}
         onPointerUp={release}
         onPointerCancel={release}
+        // A pull takes the finger over, and this is all an icon hears of it.
+        onLostPointerCapture={release}
         onFocus={prefetch}
         onContextMenu={(e) => {
           e.preventDefault();
-          // Holding a finger down says this too, on some phones.
-          if (!held && !spent.current) hold(e.button !== 2 && !press.current);
+          // Holding a finger down says this too, on some phones, and they are easier
+          // to please: it may have begun to pull Search down by then.
+          if (held || spent.current || pulls.search.held) return;
+          hold(e.button !== 2 && !press.current);
         }}
         onClick={click}
       >
@@ -122,6 +131,7 @@ export default function AppIcon({
           held={held}
           onClose={() => {
             if (held.byKeyboard) link.current?.focus({ preventScroll: true });
+            spent.current = false;
             setHeld(null);
           }}
         />
