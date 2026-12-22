@@ -46,7 +46,7 @@
   position: absolute;
   z-index: 3;
   left: 50%;
-  bottom: 30px;
+  bottom: calc(30px + var(--safe-b));
   translate: -50%;
   width: min(520px, calc(100% - 2 * var(--edge)));
   padding: 15px 20px 16px;

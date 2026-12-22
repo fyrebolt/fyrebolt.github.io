@@ -467,7 +467,7 @@ body {
 .ios-drop {
   position: fixed;
   z-index: 45;
-  inset: calc(var(--status) + 6px) 14px 26px;
+  inset: calc(var(--status) + 6px) 14px calc(26px + var(--safe-b));
   display: flex;
   flex-direction: column;
   align-items: center;

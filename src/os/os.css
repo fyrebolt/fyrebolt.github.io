@@ -13,6 +13,8 @@ body {
 
 /* ===== The desk it sits on ===== */
 .desk {
+  /* The Dock keeps its distance from the edge, or from the Home bar of a real iPad. */
+  --under-dock: max(calc(9 * var(--u)), var(--safe-b));
   position: fixed;
   inset: 0;
   display: grid;
@@ -137,7 +139,7 @@ body {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(9 * var(--u));
+  bottom: var(--under-dock);
   z-index: 5;
   display: flex;
   justify-content: center;
@@ -212,7 +214,7 @@ body {
   position: absolute;
   inset: auto 0 0;
   z-index: 110;
-  height: calc(var(--grip) * 1px);
+  height: calc(var(--grip) * 1px + var(--safe-b));
   --grip: 20;
   display: block;
   border: 0;
@@ -232,7 +234,7 @@ body {
 .indicator-bar {
   position: absolute;
   left: 50%;
-  bottom: max(6px, calc(7 * var(--u)));
+  bottom: calc(max(6px, 7 * var(--u)) + var(--safe-b));
   width: min(38%, calc(316 * var(--u)));
   height: max(4px, calc(5 * var(--u)));
   border-radius: 99px;
@@ -270,7 +272,7 @@ body {
 .home-hint {
   position: absolute;
   left: 50%;
-  bottom: max(24px, calc(26 * var(--u)));
+  bottom: calc(max(24px, 26 * var(--u)) + var(--safe-b));
   z-index: 109;
   translate: -50% 0;
   padding: 0.5em 1em;
@@ -343,6 +345,9 @@ body {
   left: 0;
   width: var(--sw);
   height: var(--sh);
+  /* Apps are kept out from under the camera of a phone on its side. Their own
+     colour goes all the way to the edge, and so does anything laid over them. */
+  padding: 0 var(--safe-r) 0 var(--safe-l);
   transform-origin: 0 0;
   contain: strict;
   container: app / size;

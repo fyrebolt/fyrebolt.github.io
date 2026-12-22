@@ -59,7 +59,7 @@
 .rt-pad {
   position: absolute;
   z-index: 2;
-  inset: auto var(--edge) 34px;
+  inset: auto var(--edge) calc(34px + var(--safe-b));
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -274,6 +274,6 @@
     margin-bottom: 14px;
   }
   .rt-pad {
-    bottom: 22px;
+    bottom: calc(22px + var(--safe-b));
   }
 }

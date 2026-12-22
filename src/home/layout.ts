@@ -9,6 +9,8 @@
 // The maths lives here, apart from React, because it is the part that decides
 // whether anything is out of reach — worth being able to test directly.
 
+import { NO_INSETS, type Insets } from '../os/layout.ts';
+
 export interface HomeGrid {
   cols: number;
   rows: number;
@@ -33,24 +35,36 @@ export interface GridInput {
   compact: boolean;
   /** Height the status bar takes, in px. */
   status: number;
+  /** What the visitor's own device keeps for itself along the other edges. */
+  safe?: Insets;
 }
 
 /** Room the Dock and the page dots need along the bottom, in points. */
-const FOOT = { ipad: 147.5, phone: 145 };
+const FOOT = { ipad: 138.5, phone: 136 };
+/** The gap under the Dock, unless a real Home bar needs more. The same in os.css. */
+const UNDER_DOCK = 9;
 
 /**
  * The grid for a display. On an iPad it is 24 cells — six across in landscape,
  * four in portrait — at the spacing measured off Apple's own screenshots. A
  * phone gets four across and as many rows as comfortably fit.
  */
-export function homeGrid({ width, height, u, compact, status }: GridInput): HomeGrid {
+export function homeGrid({
+  width,
+  height,
+  u,
+  compact,
+  status,
+  safe = NO_INSETS,
+}: GridInput): HomeGrid {
   const landscape = width > height;
+  const under = Math.max(UNDER_DOCK * u, safe.bottom);
   if (!compact) {
     const cols = landscape ? 6 : 4;
     const rows = landscape ? 4 : 6;
     const top = Math.max(status, 34.5 * u);
     const pitchX = landscape ? width * 0.13554 : width * 0.225;
-    const pitchY = (height - top - FOOT.ipad * u) / rows;
+    const pitchY = (height - top - FOOT.ipad * u - under) / rows;
     const small = Math.min(135 * u, pitchY * 0.84);
     return {
       cols,
@@ -66,9 +80,10 @@ export function homeGrid({ width, height, u, compact, status }: GridInput): Home
   }
 
   const top = status + 14 * u;
-  const room = height - top - FOOT.phone * u;
+  const room = height - top - FOOT.phone * u - under;
   const rows = Math.max(1, Math.min(6, Math.floor(room / (91 * u))));
-  const side = 14 * u;
+  // The same on both sides, whichever of them the camera is on.
+  const side = Math.max(14 * u, safe.left, safe.right);
   const cols = landscape ? Math.max(4, Math.floor((width - 2 * side) / (112 * u))) : 4;
   const pitchX = (width - 2 * side) / cols;
   // Extra height is shared out, but only so far: past this the rows drift apart

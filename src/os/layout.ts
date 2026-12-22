@@ -20,6 +20,16 @@ const MAX_LONG = 1420;
 /** Below these a framed iPad is mostly frame, so the frame goes. */
 const MIN_FRAMED = { long: 700, short: 470 };
 
+/** How far in from each edge the visitor's own device needs things kept, in px. */
+export interface Insets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+
 export interface DeviceMetrics {
   /** `frame` draws the iPad's body; `bleed` lets the screen fill the window. */
   mode: 'frame' | 'bleed';
@@ -34,12 +44,14 @@ export interface DeviceMetrics {
   bezel: number;
   outerRadius: number;
   screenRadius: number;
+  /** Where the camera, the corners and the Home bar of a real phone or iPad are. */
+  safe: Insets;
 }
 
 export function deviceMetrics(
   vw: number,
   vh: number,
-  { bleed = false }: { bleed?: boolean } = {},
+  { bleed = false, safe = NO_INSETS }: { bleed?: boolean; safe?: Insets } = {},
 ): DeviceMetrics {
   const landscape = vw >= vh;
   const margin = Math.min(44, Math.max(14, Math.min(vw, vh) * 0.034));
@@ -66,6 +78,8 @@ export function deviceMetrics(
       bezel: Math.round(long * BEZEL),
       outerRadius: long * OUTER_RADIUS,
       screenRadius: long * SCREEN_RADIUS,
+      // The frame stands well clear of all of them.
+      safe: NO_INSETS,
     };
   }
 
@@ -83,6 +97,7 @@ export function deviceMetrics(
     bezel: 0,
     outerRadius: 0,
     screenRadius: 0,
+    safe,
   };
 }
 
