@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type CSSProperties } from 'react';
 import { HOME_APPS, type AppDef } from '../os/apps';
 import { stage } from '../os/stage';
 import AppIcon from './AppIcon';
-import AppLibrary from './AppLibrary';
+import AppLibrary, { SearchGlyph } from './AppLibrary';
 import { flow, PAGE_BREAK, type HomeGrid, type Span } from './layout';
 import { usePager } from './usePager';
+import { usePullDown } from './usePullDown';
 import { WIDGETS, type WidgetSize } from './widgets';
 import './home.css';
 
@@ -64,7 +65,9 @@ export default function Springboard({
     [compact, cols, rows],
   );
   const count = pages.length + 1;
-  const { page, goTo, pageRef } = usePager(ref, count);
+  const first = useCallback(() => (ref.current?.scrollLeft ?? 0) < 2, []);
+  usePullDown(ref, first);
+  const { page, goTo } = usePager(ref, count);
 
   useEffect(() => onPage?.(page, count, goTo), [onPage, page, count, goTo]);
   useEffect(() => {
@@ -74,16 +77,33 @@ export default function Springboard({
     };
   }, [goTo]);
 
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    if ((e.target as HTMLElement).matches('input, textarea')) return;
-    e.preventDefault();
-    goTo(pageRef.current + (e.key === 'ArrowRight' ? 1 : -1));
-  };
+  // A phone has a Search button where the dots are, and dots while it is moving
+  // between pages. Straight to the document: this is once per frame of a swipe.
+  const dots = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!compact || !el) return;
+    let timer = 0;
+    const onScroll = () => {
+      dots.current?.setAttribute('data-paging', '');
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => dots.current?.removeAttribute('data-paging'), 1100);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      el.removeEventListener('scroll', onScroll);
+    };
+  }, [compact]);
 
   return (
     <>
-      <div className="pager" ref={ref} onKeyDown={onKeyDown}>
+      <div
+        className="pager"
+        ref={ref}
+        // The browser would rather drag a widget's link off somewhere.
+        onDragStart={(e) => e.preventDefault()}
+      >
         <div className="pager-track">
           {pages.map((items, p) => (
             <section
@@ -123,7 +143,13 @@ export default function Springboard({
         </div>
       </div>
 
-      <div className="dots" aria-label="Pages">
+      <div className="dots" aria-label="Pages" ref={dots}>
+        {compact && (
+          <button className="dots-search" onClick={() => stage.openPanel('search')}>
+            <SearchGlyph />
+            Search
+          </button>
+        )}
         {Array.from({ length: count }, (_, p) => (
           <button
             key={p}

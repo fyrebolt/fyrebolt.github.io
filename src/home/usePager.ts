@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { clamp, project, rubberband, VelocityTracker } from '../os/gesture';
+import { swallowClick } from '../os/links';
 import { reducedMotion } from '../os/settings';
 import { Spring } from '../os/spring';
+import { stage } from '../os/stage';
 
 /** How long one flick of a wheel holds the pages still for, in ms. */
 const WHEEL_LOCK = 380;
@@ -15,7 +17,7 @@ const SLOP = 7;
  * in JavaScript feels as good as the platform's own. A mouse can't scroll by
  * dragging, though, and a mouse is what most visitors have, so that is done
  * here: grab a page anywhere, throw it, and a spring carries it to the nearest
- * one. A plain wheel turns one page per flick.
+ * one. A plain wheel turns one page per flick, and an arrow key one per press.
  */
 export function usePager(ref: RefObject<HTMLDivElement | null>, count: number) {
   const [page, setPage] = useState(0);
@@ -123,6 +125,20 @@ export function usePager(ref: RefObject<HTMLDivElement | null>, count: number) {
     return () => el.removeEventListener('wheel', onWheel);
   }, [goTo, ref]);
 
+  // The arrow keys, wherever the focus happens to be.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      const { view, panel } = stage.state;
+      if (view !== 'home' || panel || isEditing(document.activeElement)) return;
+      e.preventDefault();
+      goTo(pageRef.current + (e.key === 'ArrowRight' ? 1 : -1));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [goTo]);
+
   // Dragging with a mouse.
   useEffect(() => {
     const el = ref.current;
@@ -183,13 +199,7 @@ export function usePager(ref: RefObject<HTMLDivElement | null>, count: number) {
       // A throw turns one page, however hard; a slow drag goes to the nearest.
       const aimed = Math.round((el.scrollLeft + project(v, 0.992)) / w);
       goTo(clamp(aimed, Math.floor(here), Math.ceil(here)), v);
-      // The mouse is probably still over an icon. That wasn't a click on it.
-      const swallow = (c: MouseEvent) => {
-        c.preventDefault();
-        c.stopPropagation();
-      };
-      window.addEventListener('click', swallow, { capture: true, once: true });
-      window.setTimeout(() => window.removeEventListener('click', swallow, true), 60);
+      swallowClick();
     };
 
     el.addEventListener('pointerdown', onDown);
@@ -204,8 +214,12 @@ export function usePager(ref: RefObject<HTMLDivElement | null>, count: number) {
     };
   }, [goTo, ref]);
 
-  return { page, goTo, pageRef };
+  return { page, goTo };
 }
+
+/** Whether what is typed is going into something. */
+export const isEditing = (el: Element | null) =>
+  !!el?.closest('input, textarea, [contenteditable]');
 
 /** How far past its end the strip of pages has been pulled. */
 function offset(track: HTMLElement | null): number {

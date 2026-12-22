@@ -159,15 +159,20 @@ export default function ControlCenter() {
         </div>
 
         <button
-          className="cc cc-pill"
+          className="cc cc-circle"
+          style={row(1)}
+          onClick={() => stage.openPanel('search')}
+          {...named('Search')}
+        >
+          <Glyph name="search" size="44%" weight={2.2} />
+        </button>
+        <button
+          className="cc cc-circle"
           style={row(1)}
           onClick={() => (view === 'switcher' ? stage.closePanel() : stage.openSwitcher())}
-          aria-label="App Switcher"
+          {...named('App Switcher')}
         >
-          <span className="cc-round">
-            <Glyph name="gallery-horizontal-end" size="52%" />
-          </span>
-          Open Apps
+          <Glyph name="gallery-horizontal-end" size="44%" />
         </button>
 
         <Level
