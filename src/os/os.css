@@ -266,6 +266,51 @@ body {
   box-shadow: 0 0 0 4px var(--color-focus);
 }
 
+/* Said once or twice, to somebody who may not know what the line is for. */
+.home-hint {
+  position: absolute;
+  left: 50%;
+  bottom: max(24px, calc(26 * var(--u)));
+  z-index: 109;
+  translate: -50% 0;
+  padding: 0.5em 1em;
+  border-radius: 99px;
+  background: rgba(28, 30, 38, 0.72);
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
+  color: #fff;
+  font-size: max(13px, calc(14 * var(--u)));
+  font-weight: 560;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px);
+  transition:
+    opacity 0.25s ease,
+    transform 0.4s var(--ease-spring),
+    visibility 0s 0.25s;
+}
+.home-hint[data-on] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+/* The line hops, to show which way. */
+.indicator:has(+ .home-hint[data-on]) .indicator-bar {
+  animation: hop 1.3s 0.5s 3 var(--ease-spring);
+}
+@keyframes hop {
+  22% {
+    translate: 0 -9px;
+  }
+  55% {
+    translate: 0 0;
+  }
+}
+
 .screen[data-covered] .wallpaper {
   visibility: hidden;
 }
